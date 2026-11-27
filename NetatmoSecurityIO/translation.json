@@ -80,6 +80,7 @@
 			"Login at Netatmo": "Bei Netatmo anmelden",
 			"Update data": "Aktualisiere Daten",
 			"Register Webhook": "Webhook registrieren",
+			"Drop Webhook": "Webhook löschen",
 			"Clear token": "Token löschen",
 
 			"Set refresh token": "Refresh-Token setzen",

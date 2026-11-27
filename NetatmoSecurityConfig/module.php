@@ -87,7 +87,7 @@ class NetatmoSecurityConfig extends IPSModule
             $location = '';
         }
 
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'LastData'];
+        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
         $jdata = json_decode($data, true);
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);

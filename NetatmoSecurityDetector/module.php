@@ -810,7 +810,7 @@ class NetatmoSecurityDetector extends IPSModule
                             case 'NSD-sound_test': // Sound test result
                                 if ($sub_type) {
                                     $message = $this->Translate('Sound test failed');
-                                    $this->SetValue('SoundTest', false);
+                                    $this->SetValue('SoundTest', true);
                                 } else {
                                     $message = $this->Translate('Sound test passed');
                                     $this->SetValue('SoundTest', false);
@@ -881,14 +881,13 @@ class NetatmoSecurityDetector extends IPSModule
                             case 'daily_summary':
                             case 'topology_changed':
                             case 'webhook_activation':
+                            case 'webhook_deletion':
                                 $err = 'ignore push_type "' . $push_type . '", data=' . print_r($notification, true);
                                 $this->SendDebug(__FUNCTION__, $err, 0);
-                                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_MESSAGE);
                                 break;
                             default:
                                 $err = 'unknown push_type "' . $push_type . '", data=' . print_r($notification, true);
                                 $this->SendDebug(__FUNCTION__, $err, 0);
-                                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
                                 break;
                         }
                     }

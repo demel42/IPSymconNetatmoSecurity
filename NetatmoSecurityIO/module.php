@@ -22,11 +22,20 @@ class NetatmoSecurityIO extends IPSModule
         'read_doorbell', 'access_doorbell', // Türsprechanlage
     ];
 
+    private static $force_renew_config = 24 * 60 * 60;
+    private static $force_renew_states = 60 * 60;
+    private static $force_renew_events = 60 * 60;
+
+    private static $semaphoreTM = 5 * 1000;
+
+    private $SemaphoreID;
+
     public function __construct(string $InstanceID)
     {
         parent::__construct($InstanceID);
 
         $this->CommonConstruct(__DIR__);
+        $this->SemaphoreID = __CLASS__ . '_' . $InstanceID;
     }
 
     public function __destruct()
@@ -66,6 +75,8 @@ class NetatmoSecurityIO extends IPSModule
 
         $this->RegisterAttributeString('ApiRefreshToken', '');
         $this->RegisterAttributeString('AppRefreshToken', '');
+
+        $this->SetMultiBuffer('LastData', '');
 
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
@@ -122,7 +133,7 @@ class NetatmoSecurityIO extends IPSModule
                 }
                 break;
             case self::$CONNECTION_OAUTH:
-                $this->SendDebug(__FUNCTION__, '"oauth_type" ' . $connection_type . '(OAUTH) is not currently operational', 0);
+                $this->SendDebug(__FUNCTION__, '"oauth_type" ' . $oauth_type . '(OAUTH) is not currently operational', 0);
                 $r[] = $this->Translate('Connection type \'via IP-Symcon Connect\' is currently not operational');
                 break;
             default:
@@ -164,7 +175,10 @@ class NetatmoSecurityIO extends IPSModule
                 $this->RegisterHook($hook);
             }
             IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',"AddWebhook", "");');
-            $this->MaintainTimer('UpdateData', 1000);
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->MaintainTimer('UpdateData', 1000);
+            }
         }
         if ($message == IPS_KERNELSHUTDOWN) {
             $register_webhook = $this->ReadPropertyBoolean('register_webhook');
@@ -792,9 +806,45 @@ class NetatmoSecurityIO extends IPSModule
         $items = [];
 
         $items[] = [
-            'type'    => 'Button',
-            'caption' => 'Register Webhook',
-            'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "AddWebhook", "");',
+            'type'  => 'RowLayout',
+            'items' => [
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Clear cache',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearLastData", implode(",", []));',
+                ],
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Clear cache (config)',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearLastData", implode(",", ["config"]));',
+                ],
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Clear cache (states)',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearLastData", implode(",", ["states"]));',
+                ],
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Clear cache (events)',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearLastData", implode(",", ["events"]));',
+                ],
+            ],
+        ];
+
+        $items[] = [
+            'type'  => 'RowLayout',
+            'items' => [
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Register Webhook',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "AddWebhook", "");',
+                ],
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Drop Webhook',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "DropWebhook", "");',
+                ],
+            ],
         ];
 
         $items[] = [
@@ -863,8 +913,14 @@ class NetatmoSecurityIO extends IPSModule
             case 'UpdateData':
                 $this->UpdateData();
                 break;
+            case 'ClearLastData':
+                $this->ClearLastData(explode(',', $value));
+                break;
             case 'AddWebhook':
                 $this->AddWebhook();
+                break;
+            case 'DropWebhook':
+                $this->DropWebhook();
                 break;
             case 'ClearToken':
                 $this->ClearToken();
@@ -920,8 +976,12 @@ class NetatmoSecurityIO extends IPSModule
         $ret = '';
         if (isset($jdata['Function'])) {
             switch ($jdata['Function']) {
-                case 'LastData':
-                    $ret = $this->GetMultiBuffer('LastData');
+                case 'GetLastData':
+                    $ret = $this->GetLastData();
+                    break;
+                case 'ClearLastData':
+                    $parts = isset($jdata['Parts']) ? $jdata['Parts'] : [];
+                    $ret = $this->ClearLastData($parts);
                     break;
                 case 'CmdUrlGet':
                     $url = $jdata['Url'];
@@ -1160,62 +1220,98 @@ class NetatmoSecurityIO extends IPSModule
         }
 
         $sync_event_count = $this->ReadPropertyInteger('sync_event_count');
+        // $sync_event_count = 1;
 
-        $url = 'https://' . self::$api_server . '/api/homesdata';
+        if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
+            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
+            return false;
+        }
 
-        $postdata = [
-            'gateway_types' => ['NACamera', 'NOC', 'NDB', 'NSD', 'NCO'],
-        ];
-        $pdata = json_encode($postdata);
+        $data = $this->GetMultiBuffer('LastData');
+        $jdata = @json_decode($data, true);
+        if ($jdata === false) {
+            $jdata = [];
+        }
 
-        $header = [
-            'Accept: application/json',
-            'Authorization: Bearer ' . $access_token,
-            'Content-Type: application/json;charset=utf-8',
-        ];
+        $config_renew = $jdata['config_renew'] ?? true;
+        if (isset($jdata['config']) == false || $jdata['config'] == [] || $jdata['config'] == ['homes' => []]) {
+            $config_renew = true;
+        }
+        $config_ts = $jdata['config_ts'] ?? 0;
+        if ((time() - $config_ts) > self::$force_renew_config) {
+            $config_renew = true;
+        }
+        if ($config_renew) {
+            $url = 'https://' . self::$api_server . '/api/homesdata';
 
-        $data = '';
-        $err = '';
-        $statuscode = $this->do_HttpRequest($url, $header, $pdata, 'POST', $data, $err);
-        $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
-        if ($statuscode == 0) {
-            $jconfig = json_decode($data, true);
-            $this->SendDebug(__FUNCTION__, 'jconfig=' . print_r($jconfig, true), 0);
+            $postdata = [
+                'gateway_types' => ['NACamera', 'NOC', 'NDB', 'NSD', 'NCO'],
+            ];
+            $pdata = json_encode($postdata);
+
+            $header = [
+                'Accept: application/json',
+                'Authorization: Bearer ' . $access_token,
+                'Content-Type: application/json;charset=utf-8',
+            ];
+
+            $data = '';
+            $err = '';
+            $statuscode = $this->do_HttpRequest($url, $header, $pdata, 'POST', $data, $err);
+            if ($statuscode == 0) {
+                $jconfig = json_decode($data, true);
+                $this->SendDebug(__FUNCTION__, 'jconfig=' . print_r($jconfig, true), 0);
+                $status = $jconfig['status'];
+                if ($status != 'ok') {
+                    $err = 'got status "' . $status . '"';
+                    $statuscode = self::$IS_INVALIDDATA;
+                }
+            }
+            if ($statuscode) {
+                if ($statuscode == self::$IS_FORBIDDEN) {
+                    $err .= ' => 15min pause';
+                    $this->MaintainTimer('UpdateData', 15 * 60 * 1000);
+                    $this->SetBuffer('ApiAccessToken', '');
+                } else {
+                    $this->SetUpdateInterval();
+                }
+
+                $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
+                $this->SendDebug(__FUNCTION__, $err, 0);
+                $this->SetMultiBuffer('LastData', '');
+
+                $this->MaintainStatus($statuscode);
+                IPS_SemaphoreLeave($this->SemaphoreID);
+                return;
+            }
             $status = $jconfig['status'];
-            if ($status != 'ok') {
-                $err = 'got status "' . $status . '"';
-                $statuscode = self::$IS_INVALIDDATA;
-            }
-        }
-        if ($statuscode) {
-            if ($statuscode == self::$IS_FORBIDDEN) {
-                $err .= ' => 15min pause';
-                $this->MaintainTimer('UpdateData', 15 * 60 * 1000);
-                $this->SetBuffer('ApiAccessToken', '');
-            } else {
-                $this->SetUpdateInterval();
-            }
-
-            $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
-            $this->SendDebug(__FUNCTION__, $err, 0);
-            $this->SetMultiBuffer('LastData', '');
-
-            $this->MaintainStatus($statuscode);
-            return;
+            $time_server = $jconfig['time_server'];
+            $jdata_config = $jconfig['body'];
+            $config_ts = time();
+            $config_renew = false;
+            $this->SendDebug(__FUNCTION__, 'new config=' . print_r($jdata_config, true), 0);
+        } else {
+            $status = $jdata['status'];
+            $time_server = $jdata['time_server'];
+            $jdata_config = $jdata['config'];
+            $config_ts = $jdata['config_ts'];
+            $config_renew = $jdata['config_renew'];
+            $this->SendDebug(__FUNCTION__, 'old config=' . print_r($jdata_config, true), 0);
         }
 
-        $jdata_states = [
-            'homes' => [],
-        ];
-        $jdata_events = [
-            'homes' => [],
-        ];
+        $homes = $jdata_config['homes'] ?? [];
 
-        if (isset($jconfig['body']['homes'])) {
-            $homes = $jconfig['body']['homes'];
+        $states_renew = $jdata['states_renew'] ?? true;
+        if (isset($jdata['states']) == false || $jdata['states'] == [] || $jdata['states'] == ['homes' => []]) {
+            $states_renew = true;
+        }
+        $states_ts = $jdata['states_ts'] ?? 0;
+        if ((time() - $states_ts) > self::$force_renew_states) {
+            $states_renew = true;
+        }
+        if ($states_renew) {
+            $states_homes = [];
             foreach ($homes as $home) {
-                $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
-
                 $params = [
                     'home_id'      => $home['id'],
                     'device_types' => ['NACamera', 'NOC', 'NDB', 'NSD', 'NCO'],
@@ -1230,7 +1326,6 @@ class NetatmoSecurityIO extends IPSModule
                 $data = '';
                 $err = '';
                 $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
-                $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
                 if ($statuscode == 0) {
                     $jstates = json_decode($data, true);
                     $this->SendDebug(__FUNCTION__, 'jstates=' . print_r($jstates, true), 0);
@@ -1249,9 +1344,36 @@ class NetatmoSecurityIO extends IPSModule
                     $this->SetMultiBuffer('LastData', '');
 
                     $this->MaintainStatus($statuscode);
+                    IPS_SemaphoreLeave($this->SemaphoreID);
                     return;
                 }
+                $states_homes[] = $jstates['body']['home'];
+            }
+            $jdata_states = [
+                'homes' => $states_homes,
+            ];
+            $states_ts = time();
+            $states_renew = false;
+            $this->SendDebug(__FUNCTION__, 'new states=' . print_r($jdata_states, true), 0);
+        } else {
+            $jdata_states = $jdata['states'];
+            $states_ts = $jdata['states_ts'];
+            $states_renew = $jdata['states_renew'];
+            $this->SendDebug(__FUNCTION__, 'old states=' . print_r($jdata_states, true), 0);
+        }
 
+        $events_renew = $jdata['events_renew'] ?? true;
+        if (isset($jdata['events']) == false || $jdata['events'] == [] || $jdata['events'] == ['homes' => []]) {
+            $events_renew = true;
+        }
+        $events_ts = $jdata['events_ts'] ?? 0;
+        if ((time() - $events_ts) > self::$force_renew_events) {
+            $events_renew = true;
+        }
+
+        if ($events_renew) {
+            $events_homes = [];
+            foreach ($homes as $home) {
                 $params = [
                     'home_id' => $home['id'],
                     'size'    => $sync_event_count
@@ -1266,10 +1388,8 @@ class NetatmoSecurityIO extends IPSModule
                 $data = '';
                 $err = '';
                 $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
-                $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
                 if ($statuscode == 0) {
                     $jevents = json_decode($data, true);
-                    $this->SendDebug(__FUNCTION__, 'jevents=' . print_r($jevents, true), 0);
                 }
                 if ($statuscode) {
                     if ($statuscode == self::$IS_FORBIDDEN) {
@@ -1285,37 +1405,55 @@ class NetatmoSecurityIO extends IPSModule
                     $this->SetMultiBuffer('LastData', '');
 
                     $this->MaintainStatus($statuscode);
+                    IPS_SemaphoreLeave($this->SemaphoreID);
                     return;
                 }
-
-                if (isset($jevents['body']['home']['events'])) {
-                    $jstates['body']['home']['events'] = $jevents['body']['home']['events'];
-                }
-                if (isset($jstates['body']['home'])) {
-                    $jdata_states_homes = $jdata_states['homes'];
-                    $jdata_states_homes[] = $jstates['body']['home'];
-                    $jdata_states['homes'] = $jdata_states_homes;
-                }
+                $events_homes[] = $jevents['body']['home'];
             }
+            $jdata_events = [
+                'homes' => $events_homes,
+            ];
+            $events_ts = time();
+            $events_renew = false;
+            $this->SendDebug(__FUNCTION__, 'new events=' . print_r($jdata_events, true), 0);
+        } else {
+            $jdata_events = $jdata['events'];
+            $events_ts = $jdata['events_ts'];
+            $events_renew = $jdata['events_renew'];
+            $this->SendDebug(__FUNCTION__, 'old events=' . print_r($jdata_events, true), 0);
         }
 
         $jdata = [
-            'status'      => $jconfig['status'],
-            'time_exec'   => $jconfig['time_exec'],
-            'time_server' => $jconfig['time_server'],
-            'config'      => $jconfig['body'],
-            'states'      => $jdata_states,
-            'events'      => $jdata_events,
+            'status'       => $status,
+            'time_server'  => $time_server,
+            'config_ts'    => $config_ts,
+            'config_renew' => $config_renew,
+            'states_ts'    => $states_ts,
+            'states_renew' => $states_renew,
+            'events_ts'    => $events_ts,
+            'events_renew' => $events_renew,
+            'config'       => $jdata_config,
+            'states'       => $jdata_states,
+            'events'       => $jdata_events,
         ];
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'new jdata=' . print_r($jdata, true), 0);
         $data = json_encode($jdata);
         $this->SendData($data, 'QUERY');
         $this->SetMultiBuffer('LastData', $data);
 
         $this->MaintainStatus(IS_ACTIVE);
+        IPS_SemaphoreLeave($this->SemaphoreID);
 
         $this->SetUpdateInterval();
     }
+
+	/*
+    private function CyclicUpdateData()
+    {
+        $this->ClearLastData(['states', 'events']);
+        $this->UpdateData();
+    }
+	*/
 
     protected function ProcessHookData()
     {
@@ -1333,21 +1471,80 @@ class NetatmoSecurityIO extends IPSModule
             http_response_code(404);
             die('File not found!');
         }
-        $basename = substr($uri, strlen($hook . '/'));
-        if ($basename == 'event') {
+        $func = substr($uri, strlen($hook . '/'));
+        $this->SendDebug(__FUNCTION__, 'func=' . $func, 0);
+        if ($func == 'event') {
             $data = file_get_contents('php://input');
-            $jdata = json_decode($data, true);
+            $this->SendDebug(__FUNCTION__, 'data="' . $data . '"', 0);
+
+            $x_netatmo_secret = $_SERVER['HTTP_X_NETATMO_SECRET'] ?? null;
+
+            if (empty($data) || empty($x_netatmo_secret)) {
+                $this->SendDebug(__FUNCTION__, 'missing data', 0);
+                http_response_code(400);
+                die('missing data');
+            }
+
+            // Erstelle den HMAC-SHA256-Hash und vergleiche ihn mit dem übermittelten Wert
+            $client_secret = $this->ReadPropertyString('Netatmo_Secret');
+            $hash = hash_hmac('sha256', $data, $client_secret);
+            if (hash_equals($hash, $x_netatmo_secret) == false) {
+                $this->SendDebug(__FUNCTION__, 'signature mismatch', 0);
+                http_response_code(401); // Unauthorized
+                die('bad data');
+            }
+
+            $this->SendDebug(__FUNCTION__, 'signature ok', 0);
+
+            $jdata = @json_decode($data, true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
             if ($jdata == '') {
+                $this->SendDebug(__FUNCTION__, 'malformed data', 0);
                 http_response_code(406);
-                die('malformed data!');
+                die('malformed data');
             }
+
+            $push_type = $this->GetArrayElem($jdata, 'push_type', '');
+            $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type, 0);
+
+            switch ($push_type) {
+                case 'topology_changed':
+                    $this->ClearLastData(['config', 'events']);
+                    break;
+                case 'connection':
+                case 'disconnection':
+                case 'NACamera-connection':
+                case 'NACamera-disconnection':
+                case 'NOC-connection':
+                case 'NOC-disconnection':
+                case 'NDB-connection':
+                case 'NDB-disconnection':
+                case 'off':
+                case 'on':
+                case 'NACamera-off':
+                case 'NACamera-on':
+                case 'NOC-off':
+                case 'NOC-on':
+                case 'NOC-light_mode':
+                case 'NOC-ftp':
+                case 'NACamera-alarm_started':
+                case 'NDB-incoming_call':
+                case 'NDB-accepted_call':
+                case 'NDB-missed_call':
+                    $this->ClearLastData(['states', 'events']);
+                    break;
+                default:
+                    $this->ClearLastData(['events']);
+                    break;
+            }
+
             http_response_code(200);
             $this->SendData($data, 'PUSH');
+
             $this->MaintainTimer('UpdateData', 5000);
             return;
         }
-        if ($basename == 'oauth') {
+        if ($func == 'oauth') {
             $this->OAuthStep2($_GET);
             if ($this->GetStatus() == IS_ACTIVE) {
                 echo $this->Translate('Login was successful');
@@ -1356,7 +1553,7 @@ class NetatmoSecurityIO extends IPSModule
             }
             return;
         }
-        $path = realpath($root . '/' . $basename);
+        $path = realpath($root . '/' . $func);
         if ($path === false) {
             http_response_code(404);
             die('File not found!');
@@ -1435,21 +1632,27 @@ class NetatmoSecurityIO extends IPSModule
             $this->SendDebug(__FUNCTION__, 'hook empty', 0);
             return;
         }
-        $webhook_baseurl .= $hook . '/event';
+        $webhook_url = $webhook_baseurl . $hook . '/event';
 
-        $params = [
-            'url' => $webhook_baseurl,
+        $postfields = [
+            'url' => $webhook_url,
         ];
-        $url = $this->build_url('https://' . self::$api_server . '/api/addwebhook', $params);
+        $postdata = json_encode($postfields);
 
         $header = [
             'Accept: application/json',
             'Authorization: Bearer ' . $access_token,
         ];
 
+        $url = 'https://' . self::$api_server . '/webhooks/v1';
+
+        $add = true;
+        $del = false;
+
         $data = '';
         $err = '';
         $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
+        $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
         if ($statuscode == 0) {
             $jdata = json_decode($data, true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
@@ -1457,8 +1660,53 @@ class NetatmoSecurityIO extends IPSModule
             if ($status != 'ok') {
                 $err = 'got status "' . $status . '"';
                 $statuscode = self::$IS_INVALIDDATA;
+            } else {
+                foreach ($jdata['body'] as $e) {
+                    if ($e['url'] == $webhook_url) {
+                        $add = false;
+                    } else {
+                        $del = true;
+                    }
+                }
             }
         }
+
+        if ($statuscode == 0) {
+            if ($del) {
+                $data = '';
+                $err = '';
+                $statuscode = $this->do_HttpRequest($url, $header, '', 'DELETE', $data, $err);
+                $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
+                if ($statuscode == 0) {
+                    $jdata = json_decode($data, true);
+                    $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+                    $status = $jdata['status'];
+                    if ($status != 'ok') {
+                        $err = 'got status "' . $status . '"';
+                        $statuscode = self::$IS_INVALIDDATA;
+                    }
+                }
+            }
+        }
+
+        if ($statuscode == 0) {
+            if ($add) {
+                $data = '';
+                $err = '';
+                $statuscode = $this->do_HttpRequest($url, $header, $postdata, 'POST', $data, $err);
+                $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
+                if ($statuscode == 0) {
+                    $jdata = json_decode($data, true);
+                    $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+                    $status = $jdata['status'];
+                    if ($status != 'ok') {
+                        $err = 'got status "' . $status . '"';
+                        $statuscode = self::$IS_INVALIDDATA;
+                    }
+                }
+            }
+        }
+
         if ($statuscode) {
             $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
             $this->SendDebug(__FUNCTION__, $err, 0);
@@ -1485,31 +1733,23 @@ class NetatmoSecurityIO extends IPSModule
             'Accept: application/json',
             'Authorization: Bearer ' . $access_token,
         ];
-        $url = 'https://' . self::$api_server . '/api/dropwebhook';
+
+        $url = 'https://' . self::$api_server . '/webhooks/v1';
 
         $data = '';
         $err = '';
-        $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
+        $statuscode = $this->do_HttpRequest($url, $header, '', 'DELETE', $data, $err);
+        $this->SendDebug(__FUNCTION__, 'data=' . $data, 0);
         if ($statuscode == 0) {
             $jdata = json_decode($data, true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-            if (isset($jdata['error']['code'])) {
-                $code = $jdata['error']['code'];
-                if ($code != 7) { // 7 = Nothing to drop
-                    $err = 'got error ' . $code;
-                    if (isset($jdata['error']['messages'])) {
-                        $err .= ' (' . $jdata['error']['messages'] . ')';
-                    }
-                    $statuscode = self::$IS_INVALIDDATA;
-                }
-            } elseif (isset($jdata['status'])) {
-                $status = $jdata['status'];
-                if ($status != 'ok') {
-                    $err = 'got status "' . $status . '"';
-                    $statuscode = self::$IS_INVALIDDATA;
-                }
+            $status = $jdata['status'];
+            if ($status != 'ok') {
+                $err = 'got status "' . $status . '"';
+                $statuscode = self::$IS_INVALIDDATA;
             }
         }
+
         if ($statuscode) {
             $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
             $this->SendDebug(__FUNCTION__, $err, 0);
@@ -1518,6 +1758,48 @@ class NetatmoSecurityIO extends IPSModule
         }
 
         $this->MaintainStatus(IS_ACTIVE);
+    }
+
+    private function GetLastData()
+    {
+        $data = $this->GetMultiBuffer('LastData');
+        return $data;
+    }
+
+    private function ClearLastData($parts)
+    {
+        if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
+            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
+            return false;
+        }
+
+        $data = $this->GetMultiBuffer('LastData');
+        $jdata = @json_decode($data, true);
+        if ($jdata === false) {
+            $jdata = [];
+        }
+
+        // leere Angabe (auch [''] aus explode(',', '')) => alle Teile erneuern
+        $all_parts = ['config', 'states', 'events'];
+        $parts = array_filter((array) $parts, function ($part)
+        {
+            return $part != '';
+        });
+        if ($parts == []) {
+            $parts = $all_parts;
+        }
+
+        foreach ($parts as $part) {
+            if (in_array($part, $all_parts)) {
+                $jdata[$part . '_renew'] = true;
+                $this->SendDebug(__FUNCTION__, 'clear ' . $part, 0);
+            }
+        }
+
+        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $data = json_encode($jdata);
+        $this->SetMultiBuffer('LastData', $data);
+        IPS_SemaphoreLeave($this->SemaphoreID);
     }
 
     private function SendCommand($url)
@@ -1646,7 +1928,7 @@ class NetatmoSecurityIO extends IPSModule
                 $this->SendDebug(__FUNCTION__, ' => attempt=' . $attempt . ', got curl-errno ' . $cerrno . ' (' . $cerror . ')', 0);
                 IPS_Sleep((int) floor($curl_exec_delay * 1000));
                 $retry = true;
-            } elseif ($httpcode == 429) {
+            } elseif (in_array($httpcode, [429, 503])) {
                 $this->SendDebug(__FUNCTION__, ' => attempt=' . $attempt . ', got http-code ' . $httpcode . ' (' . $this->HttpCode2Text($httpcode) . ')', 0);
                 IPS_Sleep((int) floor($curl_exec_delay * 1000));
                 $retry = true;

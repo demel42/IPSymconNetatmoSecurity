@@ -313,8 +313,6 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckPrerequisites() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
-            $this->MaintainTimer('MotionRelease', 0);
-            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_INVALIDPREREQUISITES);
             return;
         }
@@ -322,8 +320,6 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckUpdate() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
-            $this->MaintainTimer('MotionRelease', 0);
-            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_UPDATEUNCOMPLETED);
             return;
         }
@@ -331,8 +327,6 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckConfiguration() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
-            $this->MaintainTimer('MotionRelease', 0);
-            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_INVALIDCONFIG);
             return;
         }
@@ -396,6 +390,8 @@ class NetatmoSecurityCamera extends IPSModule
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
+            $this->MaintainTimer('CleanupPath', 0);
+            $this->MaintainTimer('LoadTimelapse', 0);
             $this->MaintainStatus(IS_INACTIVE);
             return;
         }
@@ -434,7 +430,10 @@ class NetatmoSecurityCamera extends IPSModule
                     $this->SendDebug(__FUNCTION__, 'webhook-url=' . $this->GetLocalServerUrl() . $hook, 0);
                 }
             }
-            $this->SetTimer();
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->SetTimer();
+            }
         }
     }
 
@@ -446,7 +445,7 @@ class NetatmoSecurityCamera extends IPSModule
             $timelapse_path = $this->ReadPropertyString('timelapse_path');
             $timelapse_hour = $this->ReadPropertyInteger('timelapse_hour');
             if ($timelapse_path != '' && $timelapse_hour >= 0 && $timelapse_hour < 24) {
-                $fmt = sprintf('d.m.Y 00:%02d:01', $timelapse_hour);
+                $fmt = sprintf('d.m.Y %02d:00:01', $timelapse_hour);
                 $dt = new DateTime(date($fmt, time() + (24 * 60 * 60)));
                 $ts = (int) $dt->format('U');
                 $msec = ($ts - time()) * 1000;
@@ -485,7 +484,7 @@ class NetatmoSecurityCamera extends IPSModule
             $location = '';
         }
 
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'LastData'];
+        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
         $jdata = json_decode($data, true);
 
@@ -1027,378 +1026,401 @@ class NetatmoSecurityCamera extends IPSModule
                     $n_new_events = 0;
                     $n_chg_events = 0;
                     $n_del_events = 0;
-                    $homes = $this->GetArrayElem($jdata, 'states.homes', '');
-                    if ($homes != '') {
-                        foreach ($homes as $home) {
-                            if (isset($home['id']) && $home['id'] != $home_id) {
+
+                    $module = [];
+                    $states_homes = (array) $this->GetArrayElem($jdata, 'states.homes', []);
+                    $this->SendDebug(__FUNCTION__, 'states_homes=' . print_r($states_homes, true), 0);
+                    foreach ($states_homes as $states_home) {
+                        // $this->SendDebug(__FUNCTION__, 'states_home=' . print_r($states_home, true), 0);
+                        if (isset($states_home['id']) && $states_home['id'] != $home_id) {
+                            continue;
+                        }
+                        $modules = (array) $this->GetArrayElem($states_home, 'modules', []);
+                        // $this->SendDebug(__FUNCTION__, 'modules=' . print_r($modules, true), 0);
+                        foreach ($modules as $m) {
+                            if (isset($m['id']) && $m['id'] != $product_id) {
                                 continue;
                             }
-                            $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
-                            $modules = $this->GetArrayElem($home, 'modules', '');
-                            if ($modules != '') {
-                                foreach ($modules as $module) {
-                                    if ($product_id != $module['id']) {
-                                        continue;
-                                    }
-                                    $this->SendDebug(__FUNCTION__, 'decode module=' . print_r($module, true), 0);
+                            $module = $m;
+                            $this->SendDebug(__FUNCTION__, 'decode module=' . print_r($module, true), 0);
+                            break;
+                        }
+                        if ($module != []) {
+                            break;
+                        }
+                    }
 
-                                    $vpn_url = $this->GetArrayElem($module, 'vpn_url', '');
-                                    if ($vpn_url != $this->GetBuffer('vpn_url')) {
-                                        $url_changed = true;
-                                        $this->SetBuffer('vpn_url', $vpn_url);
-                                        $this->SetBuffer('local_url', '');
-                                    }
+                    $events = [];
+                    $events_homes = (array) $this->GetArrayElem($jdata, 'events.homes', []);
+                    // $this->SendDebug(__FUNCTION__, 'events_homes=' . print_r($events_homes, true), 0);
+                    foreach ($events_homes as $events_home) {
+                        // $this->SendDebug(__FUNCTION__, 'events_home=' . print_r($events_home, true), 0);
+                        if (isset($events_home['id']) && $events_home['id'] != $home_id) {
+                            continue;
+                        }
+                        $events = (array) $this->GetArrayElem($events_home, 'events', []);
+                        $this->SendDebug(__FUNCTION__, 'decode events=' . print_r($events, true), 0);
+                        break;
+                    }
 
-                                    $is_local = (bool) $this->GetArrayElem($module, 'is_local', true);
-                                    if ($is_local != $this->GetBuffer('is_local')) {
-                                        $url_changed = true;
-                                        $this->SetBuffer('is_local', $is_local);
-                                        $this->SetBuffer('local_url', '');
-                                    }
+                    if ($module != []) {
+                        $vpn_url = $this->GetArrayElem($module, 'vpn_url', '');
+                        if ($vpn_url != $this->GetBuffer('vpn_url')) {
+                            $url_changed = true;
+                            $this->SetBuffer('vpn_url', $vpn_url);
+                            $this->SetBuffer('local_url', '');
+                        }
 
-                                    if ($with_camera_status) {
-                                        $camera_status = $this->map_camera_status($this->GetArrayElem($module, 'monitoring', ''));
-                                        if (is_int($camera_status)) {
-                                            if ($camera_status != self::$CAMERA_STATUS_ON && $camera_status != self::$CAMERA_STATUS_OFF) {
-                                                $camera_ok = false;
-                                            }
-                                            $this->SetValue('CameraStatus', $camera_status);
-                                            if ($camera_status == self::$CAMERA_STATUS_ON) {
-                                                $v = self::$CAMERA_STATUS_OFF;
-                                            } else {
-                                                $v = self::$CAMERA_STATUS_ON;
-                                            }
-                                            $this->SetValue('CameraAction', $v);
-                                        }
-                                    }
+                        $is_local = (bool) $this->GetArrayElem($module, 'is_local', true);
+                        if ($is_local != $this->GetBuffer('is_local')) {
+                            $url_changed = true;
+                            $this->SetBuffer('is_local', $is_local);
+                            $this->SetBuffer('local_url', '');
+                        }
 
-                                    $sd_status = $this->map_sd_status($this->GetArrayElem($module, 'sd_status', ''));
-                                    if (is_int($sd_status)) {
-                                        if ($sd_status != self::$SDCARD_STATUS_READY) {
-                                            $sd_ok = false;
-                                        }
-                                        $this->SetValue('SDCardStatus', $sd_status);
-                                    }
-
-                                    if ($with_power) {
-                                        $power_status = $this->map_power_status($this->GetArrayElem($module, 'alim_status', ''));
-                                        if (is_int($power_status)) {
-                                            if ($power_status != self::$POWER_STATUS_GOOD) {
-                                                $power_ok = false;
-                                            }
-                                            $this->SetValue('PowerStatus', $power_status);
-                                        }
-                                    }
-
-                                    if ($with_wifi_strength) {
-                                        $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
-                                        $this->SetValue('WifiStrength', $wifi_strength);
-                                    }
-
-                                    if ($with_light) {
-                                        $lightmode_status = $this->map_lightmode_status($this->GetArrayElem($module, 'floodlight', ''));
-                                        if (is_int($lightmode_status)) {
-                                            $this->SetValue('LightmodeStatus', $lightmode_status);
-                                            if ($lightmode_status == self::$LIGHT_STATUS_ON) {
-                                                $v = self::$LIGHT_STATUS_OFF;
-                                            } else {
-                                                $v = self::$LIGHT_STATUS_ON;
-                                            }
-                                            $this->SetValue('LightAction', $v);
-                                        }
-                                    }
-
-                                    if ($with_siren) {
-                                        $siren_status = $this->map_siren_status($this->GetArrayElem($module, 'siren_status', ''));
-                                        if (is_int($siren_status)) {
-                                            $this->SetValue('SirenStatus', $siren_status);
-                                            if ($siren_status == self::$SIREN_STATUS_ON) {
-                                                $v = self::$SIREN_STATUS_OFF;
-                                            } else {
-                                                $v = self::$SIREN_STATUS_ON;
-                                            }
-                                            $this->SetValue('SirenAction', $v);
-                                        }
-                                    }
+                        if ($with_camera_status) {
+                            $camera_status = $this->map_camera_status($this->GetArrayElem($module, 'monitoring', ''));
+                            if (is_int($camera_status)) {
+                                if ($camera_status != self::$CAMERA_STATUS_ON && $camera_status != self::$CAMERA_STATUS_OFF) {
+                                    $camera_ok = false;
                                 }
+                                $this->SetValue('CameraStatus', $camera_status);
+                                if ($camera_status == self::$CAMERA_STATUS_ON) {
+                                    $v = self::$CAMERA_STATUS_OFF;
+                                } else {
+                                    $v = self::$CAMERA_STATUS_ON;
+                                }
+                                $this->SetValue('CameraAction', $v);
+                            }
+                        }
+
+                        $sd_status = $this->map_sd_status($this->GetArrayElem($module, 'sd_status', ''));
+                        if (is_int($sd_status)) {
+                            if ($sd_status != self::$SDCARD_STATUS_READY) {
+                                $sd_ok = false;
+                            }
+                            $this->SetValue('SDCardStatus', $sd_status);
+                        }
+
+                        if ($with_power) {
+                            $power_status = $this->map_power_status($this->GetArrayElem($module, 'alim_status', ''));
+                            if (is_int($power_status)) {
+                                if ($power_status != self::$POWER_STATUS_GOOD) {
+                                    $power_ok = false;
+                                }
+                                $this->SetValue('PowerStatus', $power_status);
+                            }
+                        }
+
+                        if ($with_wifi_strength) {
+                            $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
+                            $this->SetValue('WifiStrength', $wifi_strength);
+                        }
+
+                        if ($with_light) {
+                            $lightmode_status = $this->map_lightmode_status($this->GetArrayElem($module, 'floodlight', ''));
+                            if (is_int($lightmode_status)) {
+                                $this->SetValue('LightmodeStatus', $lightmode_status);
+                                if ($lightmode_status == self::$LIGHT_STATUS_ON) {
+                                    $v = self::$LIGHT_STATUS_OFF;
+                                } else {
+                                    $v = self::$LIGHT_STATUS_ON;
+                                }
+                                $this->SetValue('LightAction', $v);
+                            }
+                        }
+
+                        if ($with_siren) {
+                            $siren_status = $this->map_siren_status($this->GetArrayElem($module, 'siren_status', ''));
+                            if (is_int($siren_status)) {
+                                $this->SetValue('SirenStatus', $siren_status);
+                                if ($siren_status == self::$SIREN_STATUS_ON) {
+                                    $v = self::$SIREN_STATUS_OFF;
+                                } else {
+                                    $v = self::$SIREN_STATUS_ON;
+                                }
+                                $this->SetValue('SirenAction', $v);
+                            }
+                        }
+                    }
+
+                    $ref_ts = $now - ($event_max_age * 24 * 60 * 60);
+
+                    $cur_events = [];
+                    $new_events = [];
+                    $s = $this->GetMediaContent('Events');
+                    $prev_events = @json_decode((string) $s, true);
+                    if (is_array($prev_events) == false) {
+                        $prev_events = [];
+                    }
+                    $this->SendDebug(__FUNCTION__, 'prev_events=' . print_r($prev_events, true), 0);
+
+                    if ($events != '') {
+                        $this->SendDebug(__FUNCTION__, 'n_events=' . count($events), 0);
+                        // $this->SendDebug(__FUNCTION__, 'decode events=' . print_r($events, true), 0);
+
+                        foreach ($events as $event) {
+                            // $this->SendDebug(__FUNCTION__, 'check event=' . print_r($event, true), 0);
+                            if ($product_id != $event['module_id']) {
+                                continue;
+                            }
+                            $this->SendDebug(__FUNCTION__, 'decode event=' . print_r($event, true), 0);
+
+                            $event_id = $this->GetArrayElem($event, 'id', '');
+
+                            if (isset($event['time'])) {
+                                $tstamp = $event['time'];
+                            } else {
+                                $tstamp = $this->GetArrayElem($event, 'event_list.0.time', 0);
                             }
 
-                            $ref_ts = $now - ($event_max_age * 24 * 60 * 60);
+                            $new_event = [
+                                'id'          => $event_id,
+                                'tstamp'      => $tstamp,
+                            ];
 
-                            $cur_events = [];
-                            $new_events = [];
-                            $s = $this->GetMediaContent('Events');
-                            $prev_events = @json_decode((string) $s, true);
-                            if (is_array($prev_events) == false) {
-                                $prev_events = [];
+                            $video_id = $this->GetArrayElem($event, 'video_id', '');
+                            if ($video_id != '') {
+                                $new_event['video_id'] = $video_id;
                             }
-                            $this->SendDebug(__FUNCTION__, 'prev_events=' . print_r($prev_events, true), 0);
-                            $events = $this->GetArrayElem($home, 'events', '');
-                            if ($events != '') {
-                                $this->SendDebug(__FUNCTION__, 'n_events=' . count($events), 0);
-                                foreach ($events as $event) {
-                                    if ($product_id != $event['module_id']) {
-                                        continue;
-                                    }
-                                    $this->SendDebug(__FUNCTION__, 'decode event=' . print_r($event, true), 0);
 
-                                    $event_id = $this->GetArrayElem($event, 'id', '');
+                            $person_id = $this->GetArrayElem($event, 'person_id', '');
+                            if ($person_id != '') {
+                                $new_event['person_id'] = $person_id;
+                            }
 
-                                    if (isset($event['time'])) {
-                                        $tstamp = $event['time'];
-                                    } else {
-                                        $tstamp = $this->GetArrayElem($event, 'event_list.0.time', 0);
-                                    }
+                            $message = $this->GetArrayElem($event, 'message', '');
+                            if ($message != '') {
+                                $new_event['message'] = $message;
+                            }
 
-                                    $new_event = [
-                                        'id'          => $event_id,
-                                        'tstamp'      => $tstamp,
+                            $video_status = $this->GetArrayElem($event, 'video_status', '');
+                            if ($video_status != '') {
+                                $new_event['video_status'] = $video_status;
+                            }
+
+                            $is_arrival = $this->GetArrayElem($event, 'is_arrival', '');
+                            if ($is_arrival != '') {
+                                $new_event['is_arrival'] = $is_arrival;
+                            }
+
+                            $type = $this->GetArrayElem($event, 'type', '');
+                            if ($type == 'sd') {
+                                $sub_type = $this->GetArrayElem($event, 'sub_type', '');
+                                $type = ($sub_type == 4) ? 'sd_ok' : 'sd_nok';
+                            }
+                            if ($type == 'siren_sounding') {
+                                $sub_type = $this->GetArrayElem($event, 'sub_type', '');
+                                $type = ($sub_type == 1) ? 'siren_sounding' : 'siren_stopped';
+                            }
+                            if ($type != '') {
+                                $new_event['event_type'] = $type;
+                            }
+
+                            $module_id = $this->GetArrayElem($event, 'module_id', '');
+                            if ($module_id != '') {
+                                $new_event['module_id'] = $module_id;
+                            }
+
+                            $snapshot = [];
+                            $snapshot_id = $this->GetArrayElem($event, 'snapshot.id', '');
+                            $snapshot_key = $this->GetArrayElem($event, 'snapshot.key', '');
+                            if ($snapshot_id != '' && $snapshot_key != '') {
+                                $snapshot['id'] = $snapshot_id;
+                                $snapshot['key'] = $snapshot_key;
+                            }
+                            $snapshot_filename = $this->GetArrayElem($event, 'snapshot.filename', '');
+                            if ($snapshot_filename != '') {
+                                $snapshot['filename'] = $snapshot_filename;
+                            }
+                            $snapshot_url = $this->GetArrayElem($event, 'snapshot.url', '');
+                            if ($snapshot_url == '' && $snapshot_filename != '') {
+                                $snapshot_url = $this->GetPictureUrl4Filename($snapshot_filename, true);
+                            }
+                            if ($snapshot_url != '') {
+                                $snapshot_cache = 'snapshot-' . $event_id;
+                                $this->SaveImage2Cache($snapshot_cache, $snapshot_url, $tstamp);
+                                $snapshot['cache'] = $snapshot_cache;
+                            }
+                            if ($snapshot != []) {
+                                $new_event['snapshot'] = $snapshot;
+                            }
+
+                            $vignette = [];
+                            $vignette_id = $this->GetArrayElem($event, 'vignette.id', '');
+                            $vignette_key = $this->GetArrayElem($event, 'vignette.key', '');
+                            if ($vignette_id != '' && $vignette_key != '') {
+                                $vignette['id'] = $vignette_id;
+                                $vignette['key'] = $vignette_key;
+                            }
+                            $vignette_filename = $this->GetArrayElem($event, 'vignette.filename', '');
+                            if ($vignette_filename != '') {
+                                $vignette['filename'] = $vignette_filename;
+                            }
+                            $vignette_url = $this->GetArrayElem($event, 'vignette.url', '');
+                            if ($vignette_url == '' && $vignette_filename != '') {
+                                $vignette_url = $this->GetPictureUrl4Filename($vignette_filename, true);
+                            }
+                            if ($vignette_url != '') {
+                                $vignette_cache = 'vignette-' . $event_id;
+                                $this->SaveImage2Cache($vignette_cache, $vignette_url, $tstamp);
+                                $vignette['cache'] = $vignette_cache;
+                            }
+                            if ($vignette != []) {
+                                $new_event['vignette'] = $vignette;
+                            }
+
+                            $new_subevents = [];
+                            $subevents = $this->GetArrayElem($event, 'subevents', '');
+                            if ($subevents != '') {
+                                foreach ($subevents as $subevent) {
+                                    $this->SendDebug(__FUNCTION__, 'decode subevent=' . print_r($subevent, true), 0);
+                                    $subevent_id = $this->GetArrayElem($subevent, 'id', '');
+                                    $type = $this->GetArrayElem($subevent, 'type', '');
+                                    $ts = $this->GetArrayElem($subevent, 'time', 0);
+                                    $message = $this->GetArrayElem($subevent, 'message', '');
+
+                                    $new_subevent = [
+                                        'id'         => $subevent_id,
+                                        'tstamp'     => $ts,
+                                        'event_type' => $type,
+                                        'message'    => $message,
                                     ];
 
-                                    $video_id = $this->GetArrayElem($event, 'video_id', '');
-                                    if ($video_id != '') {
-                                        $new_event['video_id'] = $video_id;
-                                    }
-
-                                    $person_id = $this->GetArrayElem($event, 'person_id', '');
-                                    if ($person_id != '') {
-                                        $new_event['person_id'] = $person_id;
-                                    }
-
-                                    $message = $this->GetArrayElem($event, 'message', '');
-                                    if ($message != '') {
-                                        $new_event['message'] = $message;
-                                    }
-
-                                    $video_status = $this->GetArrayElem($event, 'video_status', '');
-                                    if ($video_status != '') {
-                                        $new_event['video_status'] = $video_status;
-                                    }
-
-                                    $is_arrival = $this->GetArrayElem($event, 'is_arrival', '');
-                                    if ($is_arrival != '') {
-                                        $new_event['is_arrival'] = $is_arrival;
-                                    }
-
-                                    $type = $this->GetArrayElem($event, 'type', '');
-                                    if ($type == 'sd') {
-                                        $sub_type = $this->GetArrayElem($event, 'sub_type', '');
-                                        $type = ($sub_type == 4) ? 'sd_ok' : 'sd_nok';
-                                    }
-                                    if ($type == 'siren_sounding') {
-                                        $sub_type = $this->GetArrayElem($event, 'sub_type', '');
-                                        $type = ($sub_type == 1) ? 'siren_sounding' : 'siren_stopped';
-                                    }
-                                    if ($type != '') {
-                                        $new_event['event_type'] = $type;
-                                    }
-
-                                    $module_id = $this->GetArrayElem($event, 'module_id', '');
-                                    if ($module_id != '') {
-                                        $new_event['module_id'] = $module_id;
-                                    }
-
                                     $snapshot = [];
-                                    $snapshot_id = $this->GetArrayElem($event, 'snapshot.id', '');
-                                    $snapshot_key = $this->GetArrayElem($event, 'snapshot.key', '');
+                                    $snapshot_id = $this->GetArrayElem($subevent, 'snapshot.id', '');
+                                    $snapshot_key = $this->GetArrayElem($subevent, 'snapshot.key', '');
                                     if ($snapshot_id != '' && $snapshot_key != '') {
                                         $snapshot['id'] = $snapshot_id;
                                         $snapshot['key'] = $snapshot_key;
                                     }
-                                    $snapshot_filename = $this->GetArrayElem($event, 'snapshot.filename', '');
+                                    $snapshot_filename = $this->GetArrayElem($subevent, 'snapshot.filename', '');
                                     if ($snapshot_filename != '') {
                                         $snapshot['filename'] = $snapshot_filename;
                                     }
-                                    $snapshot_url = $this->GetArrayElem($event, 'snapshot.url', '');
+                                    $snapshot_url = $this->GetArrayElem($subevent, 'snapshot.url', '');
                                     if ($snapshot_url == '' && $snapshot_filename != '') {
                                         $snapshot_url = $this->GetPictureUrl4Filename($snapshot_filename, true);
                                     }
                                     if ($snapshot_url != '') {
-                                        $snapshot_cache = 'snapshot-' . $event_id;
+                                        $snapshot_cache = 'snapshot-' . $subevent_id;
                                         $this->SaveImage2Cache($snapshot_cache, $snapshot_url, $tstamp);
                                         $snapshot['cache'] = $snapshot_cache;
                                     }
                                     if ($snapshot != []) {
-                                        $new_event['snapshot'] = $snapshot;
+                                        $new_subevent['snapshot'] = $snapshot;
                                     }
 
                                     $vignette = [];
-                                    $vignette_id = $this->GetArrayElem($event, 'vignette.id', '');
-                                    $vignette_key = $this->GetArrayElem($event, 'vignette.key', '');
+                                    $vignette_id = $this->GetArrayElem($subevent, 'vignette.id', '');
+                                    $vignette_key = $this->GetArrayElem($subevent, 'vignette.key', '');
                                     if ($vignette_id != '' && $vignette_key != '') {
                                         $vignette['id'] = $vignette_id;
                                         $vignette['key'] = $vignette_key;
                                     }
-                                    $vignette_filename = $this->GetArrayElem($event, 'vignette.filename', '');
+                                    $vignette_filename = $this->GetArrayElem($subevent, 'vignette.filename', '');
                                     if ($vignette_filename != '') {
                                         $vignette['filename'] = $vignette_filename;
                                     }
-                                    $vignette_url = $this->GetArrayElem($event, 'vignette.url', '');
+                                    $vignette_url = $this->GetArrayElem($subevent, 'vignette.url', '');
                                     if ($vignette_url == '' && $vignette_filename != '') {
                                         $vignette_url = $this->GetPictureUrl4Filename($vignette_filename, true);
                                     }
                                     if ($vignette_url != '') {
-                                        $vignette_cache = 'vignette-' . $event_id;
+                                        $vignette_cache = 'vignette-' . $subevent_id;
                                         $this->SaveImage2Cache($vignette_cache, $vignette_url, $tstamp);
                                         $vignette['cache'] = $vignette_cache;
                                     }
                                     if ($vignette != []) {
-                                        $new_event['vignette'] = $vignette;
+                                        $new_subevent['vignette'] = $vignette;
                                     }
 
-                                    $new_subevents = [];
-                                    $subevents = $this->GetArrayElem($event, 'subevents', '');
-                                    if ($subevents != '') {
-                                        foreach ($subevents as $subevent) {
-                                            $this->SendDebug(__FUNCTION__, 'decode subevent=' . print_r($subevent, true), 0);
-                                            $subevent_id = $this->GetArrayElem($subevent, 'id', '');
-                                            $type = $this->GetArrayElem($subevent, 'type', '');
-                                            $ts = $this->GetArrayElem($subevent, 'time', 0);
-                                            $message = $this->GetArrayElem($subevent, 'message', '');
-
-                                            $new_subevent = [
-                                                'id'         => $subevent_id,
-                                                'tstamp'     => $ts,
-                                                'event_type' => $type,
-                                                'message'    => $message,
-                                            ];
-
-                                            $snapshot = [];
-                                            $snapshot_id = $this->GetArrayElem($subevent, 'snapshot.id', '');
-                                            $snapshot_key = $this->GetArrayElem($subevent, 'snapshot.key', '');
-                                            if ($snapshot_id != '' && $snapshot_key != '') {
-                                                $snapshot['id'] = $snapshot_id;
-                                                $snapshot['key'] = $snapshot_key;
-                                            }
-                                            $snapshot_filename = $this->GetArrayElem($subevent, 'snapshot.filename', '');
-                                            if ($snapshot_filename != '') {
-                                                $snapshot['filename'] = $snapshot_filename;
-                                            }
-                                            $snapshot_url = $this->GetArrayElem($subevent, 'snapshot.url', '');
-                                            if ($snapshot_url == '' && $snapshot_filename != '') {
-                                                $snapshot_url = $this->GetPictureUrl4Filename($snapshot_filename, true);
-                                            }
-                                            if ($snapshot_url != '') {
-                                                $snapshot_cache = 'snapshot-' . $subevent_id;
-                                                $this->SaveImage2Cache($snapshot_cache, $snapshot_url, $tstamp);
-                                                $snapshot['cache'] = $snapshot_cache;
-                                            }
-                                            if ($snapshot != []) {
-                                                $new_subevent['snapshot'] = $snapshot;
-                                            }
-
-                                            $vignette = [];
-                                            $vignette_id = $this->GetArrayElem($subevent, 'vignette.id', '');
-                                            $vignette_key = $this->GetArrayElem($subevent, 'vignette.key', '');
-                                            if ($vignette_id != '' && $vignette_key != '') {
-                                                $vignette['id'] = $vignette_id;
-                                                $vignette['key'] = $vignette_key;
-                                            }
-                                            $vignette_filename = $this->GetArrayElem($subevent, 'vignette.filename', '');
-                                            if ($vignette_filename != '') {
-                                                $vignette['filename'] = $vignette_filename;
-                                            }
-                                            $vignette_url = $this->GetArrayElem($subevent, 'vignette.url', '');
-                                            if ($vignette_url == '' && $vignette_filename != '') {
-                                                $vignette_url = $this->GetPictureUrl4Filename($vignette_filename, true);
-                                            }
-                                            if ($vignette_url != '') {
-                                                $vignette_cache = 'vignette-' . $subevent_id;
-                                                $this->SaveImage2Cache($vignette_cache, $vignette_url, $tstamp);
-                                                $vignette['cache'] = $vignette_cache;
-                                            }
-                                            if ($vignette != []) {
-                                                $new_subevent['vignette'] = $vignette;
-                                            }
-
-                                            $new_subevents[] = $new_subevent;
-                                        }
-                                        $new_event['subevents'] = $new_subevents;
-                                    }
-
-                                    // $this->SendDebug(__FUNCTION__, 'new_event=' . print_r($new_event, true), 0);
-                                    $cur_events[] = $new_event;
-
-                                    $fnd = false;
-                                    if ($prev_events != '') {
-                                        foreach ($prev_events as $prev_event) {
-                                            if ($prev_event['id'] == $new_event['id']) {
-                                                $fnd = true;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    if ($fnd == false) {
-                                        $new_events[] = $new_event;
-                                    }
+                                    $new_subevents[] = $new_subevent;
                                 }
+                                $new_event['subevents'] = $new_subevents;
                             }
 
-                            $n_new_events = count($new_events);
-                            $first_new_ts = false;
-                            if ($cur_events != []) {
-                                usort($cur_events, ['NetatmoSecurityCamera', 'cmp_events']);
-                                $first_new_ts = $cur_events[0]['tstamp'];
-                                $this->SendDebug(__FUNCTION__, 'found events: new=' . $n_new_events . ', total=' . count($cur_events) . ', first=' . date('d.m.Y H:i:s', $first_new_ts), 0);
-                            }
-                            $n_chg_events = 0;
-                            $n_del_events = 0;
+                            // $this->SendDebug(__FUNCTION__, 'new_event=' . print_r($new_event, true), 0);
+                            $cur_events[] = $new_event;
+
+                            $fnd = false;
                             if ($prev_events != '') {
                                 foreach ($prev_events as $prev_event) {
-                                    if ($prev_event['tstamp'] < $ref_ts) {
-                                        $n_del_events++;
-                                        $this->SendDebug(__FUNCTION__, 'delete id=' . $prev_event['id'] . ', ts=' . date('d.m.Y H:i:s', $prev_event['tstamp']), 0);
-                                        continue;
+                                    if ($prev_event['id'] == $new_event['id']) {
+                                        $fnd = true;
+                                        break;
                                     }
-                                    $fnd = false;
-                                    if ($cur_events != []) {
-                                        foreach ($cur_events as $new_event) {
-                                            if ($new_event['id'] == $prev_event['id']) {
-                                                $fnd = true;
-                                                if (json_encode($new_event) != json_encode($prev_event)) {
-                                                    $n_chg_events++;
-                                                }
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    if ($fnd) {
-                                        continue;
-                                    }
-                                    if ($first_new_ts && $prev_event['tstamp'] > $first_new_ts && !isset($prev_event['deleted'])) {
-                                        $this->SendDebug(__FUNCTION__, 'mark as deleted: id=' . $prev_event['id'] . ', ts=' . date('d.m.Y H:i:s', $prev_event['tstamp']), 0);
-                                        $prev_event['deleted'] = true;
-                                        $n_chg_events++;
-                                    }
-                                    $cur_events[] = $prev_event;
-                                }
-                                $this->SendDebug(__FUNCTION__, 'cleanup events: changed=' . $n_chg_events . ', deleted=' . $n_del_events, 0);
-                            }
-
-                            if ($cur_events != []) {
-                                usort($cur_events, ['NetatmoSecurityCamera', 'cmp_events']);
-                                $s = json_encode($cur_events);
-                            } else {
-                                $s = '';
-                            }
-                            $this->SetMediaContent('Events', $s);
-
-                            $n = 0;
-                            $i = 0;
-                            $files = $this->GetImageCacheList();
-                            if (is_array($files)) {
-                                $n = count($files);
-                                foreach ($files as $file) {
-                                    $i += $file['size'];
                                 }
                             }
-                            $this->SendDebug(__FUNCTION__, $n . ' cached images with total size of ' . (int) ($i / (1024 * 1024)) . ' MB', 0);
-
-                            $with_last_event = $this->ReadPropertyBoolean('with_last_event');
-                            if ($with_last_event && $n_new_events > 0) {
-                                $this->SetValue('LastEvent', $now);
+                            if ($fnd == false) {
+                                $new_events[] = $new_event;
                             }
                         }
+                    }
+
+                    $n_new_events = count($new_events);
+                    $first_new_ts = false;
+                    if ($cur_events != []) {
+                        usort($cur_events, ['NetatmoSecurityCamera', 'cmp_events']);
+                        $first_new_ts = $cur_events[0]['tstamp'];
+                        $this->SendDebug(__FUNCTION__, 'found events: new=' . $n_new_events . ', total=' . count($cur_events) . ', first=' . date('d.m.Y H:i:s', $first_new_ts), 0);
+                    }
+                    $n_chg_events = 0;
+                    $n_del_events = 0;
+                    if ($prev_events != '') {
+                        foreach ($prev_events as $prev_event) {
+                            if ($prev_event['tstamp'] < $ref_ts) {
+                                $n_del_events++;
+                                $this->SendDebug(__FUNCTION__, 'delete id=' . $prev_event['id'] . ', ts=' . date('d.m.Y H:i:s', $prev_event['tstamp']), 0);
+                                continue;
+                            }
+                            $fnd = false;
+                            if ($cur_events != []) {
+                                foreach ($cur_events as $new_event) {
+                                    if ($new_event['id'] == $prev_event['id']) {
+                                        $fnd = true;
+                                        if (json_encode($new_event) != json_encode($prev_event)) {
+                                            $n_chg_events++;
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                            if ($fnd) {
+                                continue;
+                            }
+                            if ($first_new_ts && $prev_event['tstamp'] > $first_new_ts && !isset($prev_event['deleted'])) {
+                                $this->SendDebug(__FUNCTION__, 'mark as deleted: id=' . $prev_event['id'] . ', ts=' . date('d.m.Y H:i:s', $prev_event['tstamp']), 0);
+                                $prev_event['deleted'] = true;
+                                $n_chg_events++;
+                            }
+                            $cur_events[] = $prev_event;
+                        }
+                        $this->SendDebug(__FUNCTION__, 'cleanup events: changed=' . $n_chg_events . ', deleted=' . $n_del_events, 0);
+                    }
+
+                    if ($cur_events != []) {
+                        usort($cur_events, ['NetatmoSecurityCamera', 'cmp_events']);
+                        $s = json_encode($cur_events);
+                    } else {
+                        $s = '';
+                    }
+                    $this->SetMediaContent('Events', $s);
+
+                    $n = 0;
+                    $i = 0;
+                    $files = $this->GetImageCacheList();
+                    if (is_array($files)) {
+                        $n = count($files);
+                        foreach ($files as $file) {
+                            $i += $file['size'];
+                        }
+                    }
+                    $this->SendDebug(__FUNCTION__, $n . ' cached images with total size of ' . (int) ($i / (1024 * 1024)) . ' MB', 0);
+
+                    $with_last_event = $this->ReadPropertyBoolean('with_last_event');
+                    if ($with_last_event && $n_new_events > 0) {
+                        $this->SetValue('LastEvent', $now);
                     }
 
                     $system_ok = $this->GetArrayElem($jdata, 'status', '') == 'ok' ? true : false;
@@ -1459,6 +1481,11 @@ class NetatmoSecurityCamera extends IPSModule
                 case 'PUSH':
                     $ref_ts = $now - ($notification_max_age * 24 * 60 * 60);
                     $notification = $jdata;
+
+                    if (isset($notification['extra_params'])) {
+                        $this->SendDebug(__FUNCTION__, 'notification with "extra_params" ignored', 0);
+                        break;
+                    }
 
                     $new_notifications = [];
                     $cur_notifications = [];
@@ -1683,7 +1710,7 @@ class NetatmoSecurityCamera extends IPSModule
                                             $cur_person['face_cache'] = $face_cache;
                                         }
 
-                                        $cur1_persons[] = $cur_person;
+                                        $cur_persons[] = $cur_person;
                                     }
                                     if ($cur_persons != []) {
                                         $cur_notification['persons'] = $cur_persons;
@@ -1781,9 +1808,14 @@ class NetatmoSecurityCamera extends IPSModule
                                         $message = $this->Translate('Monitoring enabled');
                                         $camera_status = self::$CAMERA_STATUS_ON;
                                         break;
+                                    case 'light_mode':
                                     case 'NOC-light_mode':
-                                        $message = $this->Translate('Light-mode changed to ' . $sub_type);
-                                        $lightmode_status = $this->map_lightmode_status($sub_type);
+                                        if ($sub_type != '') {
+                                            $message = $this->Translate('Light-mode changed to ' . $sub_type);
+                                            $lightmode_status = $this->map_lightmode_status($sub_type);
+                                        } else {
+                                            $message = $this->Translate('Light-mode changed' . $sub_type);
+                                        }
                                         break;
                                     case 'NOC-ftp':
                                         switch ($message) {
@@ -1867,14 +1899,13 @@ class NetatmoSecurityCamera extends IPSModule
                             case 'daily_summary':
                             case 'topology_changed':
                             case 'webhook_activation':
+                            case 'webhook_deletion':
                                 $err = 'ignore push_type "' . $push_type . '", data=' . print_r($notification, true);
                                 $this->SendDebug(__FUNCTION__, $err, 0);
-                                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_MESSAGE);
                                 break;
                             default:
                                 $err = 'unknown push_type "' . $push_type . '", data=' . print_r($notification, true);
                                 $this->SendDebug(__FUNCTION__, $err, 0);
-                                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
                                 break;
                         }
                     }
@@ -3641,9 +3672,8 @@ class NetatmoSecurityCamera extends IPSModule
 
     public function LoadTimelapse()
     {
-        $module_disable = $this->ReadPropertyBoolean('module_disable');
-        if ($module_disable) {
-            $this->MaintainStatus(IS_INACTIVE);
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
             return false;
         }
 
@@ -3814,6 +3844,11 @@ class NetatmoSecurityCamera extends IPSModule
 
     public function CleanupVideoPath()
     {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return false;
+        }
+
         $path = $this->ReadPropertyString('ftp_path');
         $max_age = $this->ReadPropertyInteger('ftp_max_age');
 
@@ -3828,6 +3863,11 @@ class NetatmoSecurityCamera extends IPSModule
 
     public function CleanupTimelapsePath()
     {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return false;
+        }
+
         $path = $this->ReadPropertyString('timelapse_path');
         $max_age = $this->ReadPropertyInteger('timelapse_max_age');
 
@@ -3858,6 +3898,11 @@ class NetatmoSecurityCamera extends IPSModule
 
     private function doCleanupPath()
     {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return false;
+        }
+
         $semaphoreID = __CLASS__ . '_' . __FUNCTION__;
         $semaphoreTM = 500;
 
@@ -4420,6 +4465,11 @@ class NetatmoSecurityCamera extends IPSModule
 
     private function CleanupImages()
     {
+        if ($this->CheckStatus() == self::$STATUS_INVALID) {
+            $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
+            return false;
+        }
+
         $semaphoreID = __CLASS__ . '_' . 'images';
         $semaphoreTM = 60 * 1000;
 

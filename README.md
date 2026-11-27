@@ -615,6 +615,10 @@ GUIDs
 
 ## 7. Versions-Historie
 
+- 1.53 @ 27.11.2026 14:37
+  - Fix: Berücksichtigung einer Modul-Inaktivierung vervollständigt
+  - Verbesserung: Änderung der Webhook-API
+
 - 1.52 @ 10.05.2026 11:48
   - Fix: Änderung von deprecated php code
   - Verbesserung: Verbindungstyp "über IP-Symcon" wird als "derzeit nicht funktionsfähig" ausgewiesen

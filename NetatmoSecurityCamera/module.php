@@ -12,6 +12,8 @@ class NetatmoSecurityCamera extends IPSModule
 
     private static $api_server = 'api.netatmo.com';
 
+    private static $image_fetch_timeout = 15; // Sekunden
+
     public static $MOTION_RELEASE = 60; // Sekunden
     public static $DOORBELL_RELEASE = 60; // Sekunden
 
@@ -437,30 +439,33 @@ class NetatmoSecurityCamera extends IPSModule
         }
     }
 
+    // Millisekunden bis zum nächsten Auftreten der Uhrzeit hh:mm:ss (heute, wenn noch nicht vorbei, sonst morgen)
+    private function msecUntilNextTime(int $hour, int $minute, int $second)
+    {
+        $now = time();
+        $ts = mktime($hour, $minute, $second, (int) date('n', $now), (int) date('j', $now), (int) date('Y', $now));
+        // Mindestabstand, damit ein knapp vor dem Zeitpunkt ausgelöster Timer nicht sofort erneut läuft
+        if ($ts - $now < 60) {
+            $ts = mktime($hour, $minute, $second, (int) date('n', $now), (int) date('j', $now) + 1, (int) date('Y', $now));
+        }
+        return ($ts - $now) * 1000;
+    }
+
     private function SetTimer()
     {
-        $this->SendDebug(__FUNCTION__, $this->PrintTimer('LoadTimelapse'), 0);
-        $timer = $this->GetTimerByName('LoadTimelapse');
-        if ($timer['NextRun'] <= time()) {
-            $timelapse_path = $this->ReadPropertyString('timelapse_path');
-            $timelapse_hour = $this->ReadPropertyInteger('timelapse_hour');
-            if ($timelapse_path != '' && $timelapse_hour >= 0 && $timelapse_hour < 24) {
-                $fmt = sprintf('d.m.Y %02d:00:01', $timelapse_hour);
-                $dt = new DateTime(date($fmt, time() + (24 * 60 * 60)));
-                $ts = (int) $dt->format('U');
-                $msec = ($ts - time()) * 1000;
-                $this->MaintainTimer('LoadTimelapse', $msec);
-            }
+        $this->SendDebug(__FUNCTION__, 'before: ' . $this->PrintTimer('LoadTimelapse'), 0);
+        $timelapse_path = $this->ReadPropertyString('timelapse_path');
+        $timelapse_hour = $this->ReadPropertyInteger('timelapse_hour');
+        if ($timelapse_path != '' && $timelapse_hour >= 0 && $timelapse_hour < 24) {
+            $msec = $this->msecUntilNextTime($timelapse_hour, 0, 1);
+        } else {
+            $msec = 0;
         }
+        $this->MaintainTimer('LoadTimelapse', $msec);
 
-        $this->SendDebug(__FUNCTION__, $this->PrintTimer('CleanupPath'), 0);
-        $timer = $this->GetTimerByName('CleanupPath');
-        if ($timer['NextRun'] <= time()) {
-            $dt = new DateTime(date('d.m.Y 00:30:00', time() + (24 * 60 * 60)));
-            $ts = (int) $dt->format('U');
-            $msec = ($ts - time()) * 1000;
-            $this->MaintainTimer('CleanupPath', $msec);
-        }
+        $this->SendDebug(__FUNCTION__, 'before: ' . $this->PrintTimer('CleanupPath'), 0);
+        $msec = $this->msecUntilNextTime(0, 30, 0);
+        $this->MaintainTimer('CleanupPath', $msec);
     }
 
     private function getConfiguratorValues()
@@ -486,7 +491,7 @@ class NetatmoSecurityCamera extends IPSModule
 
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
-        $jdata = json_decode($data, true);
+        $jdata = @json_decode((string) $data, true);
 
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
@@ -496,7 +501,7 @@ class NetatmoSecurityCamera extends IPSModule
         if (is_array($jdata)) {
             $home_id = $this->ReadPropertyString('home_id');
             $product_id = $this->ReadPropertyString('product_id');
-            $homes = $this->GetArrayElem($jdata, 'config.homes', '');
+            $homes = (array) $this->GetArrayElem($jdata, 'config.homes', []);
             foreach ($homes as $home) {
                 $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
                 if (!isset($home['id'])) {
@@ -1114,7 +1119,9 @@ class NetatmoSecurityCamera extends IPSModule
 
                         if ($with_wifi_strength) {
                             $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
-                            $this->SetValue('WifiStrength', $wifi_strength);
+                            if (is_int($wifi_strength)) {
+                                $this->SetValue('WifiStrength', $wifi_strength);
+                            }
                         }
 
                         if ($with_light) {
@@ -2165,7 +2172,16 @@ class NetatmoSecurityCamera extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
+        $jdata = @json_decode((string) $data, true);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'no valid response from gateway', 0);
+            return false;
+        }
+        $status = $this->GetArrayElem($jdata, 'status', '');
+        if ($status != 'ok') {
+            $this->SendDebug(__FUNCTION__, 'got status "' . $status . '", msg=' . print_r($this->GetArrayElem($jdata, 'msg', ''), true), 0);
+            return false;
+        }
         return true;
     }
 
@@ -2201,9 +2217,13 @@ class NetatmoSecurityCamera extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
-        if ($jdata['status'] == 'ok') {
-            $jdata = json_decode($jdata['data'], true);
+        $jdata = @json_decode((string) $data, true);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'no valid response from gateway', 0);
+            return false;
+        }
+        if ($this->GetArrayElem($jdata, 'status', '') == 'ok') {
+            $jdata = @json_decode((string) $this->GetArrayElem($jdata, 'data', ''), true);
             $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
             $intensity = $this->GetArrayElem($jdata, 'intensity', '');
@@ -2330,8 +2350,8 @@ class NetatmoSecurityCamera extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
-        $status = isset($jdata['status']) ? $jdata['status'] : 'error';
+        $jdata = @json_decode((string) $data, true);
+        $status = $jdata['status'] ?? 'error';
 
         return $status == 'ok';
     }
@@ -2352,7 +2372,11 @@ class NetatmoSecurityCamera extends IPSModule
 
         $event = false;
         $data = $this->GetEvents();
-        $events = json_decode($data, true);
+        $events = @json_decode((string) $data, true);
+        if (is_array($events) == false) {
+            $this->SendDebug(__FUNCTION__, 'no events available', 0);
+            return false;
+        }
         foreach ($events as $e) {
             if ($event_id == $e['id']) {
                 $event = $e;
@@ -2383,8 +2407,8 @@ class NetatmoSecurityCamera extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
-        $status = isset($jdata['status']) ? $jdata['status'] : 'error';
+        $jdata = @json_decode((string) $data, true);
+        $status = $jdata['status'] ?? 'error';
         $this->SendDebug(__FUNCTION__, 'event_id ' . $event_id . ' deleted => ' . $status, 0);
 
         if ($status == 'ok') {
@@ -2398,102 +2422,6 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         return $status == 'ok';
-    }
-
-    private function GetHomeStatus()
-    {
-        if ($this->HasActiveParent() == false) {
-            $this->SendDebug(__FUNCTION__, 'has no active parent/gateway', 0);
-            $log_no_parent = $this->ReadPropertyBoolean('log_no_parent');
-            if ($log_no_parent) {
-                $this->LogMessage($this->Translate('Instance has no active gateway'), KL_WARNING);
-            }
-            return false;
-        }
-
-        $home_id = $this->ReadPropertyString('home_id');
-        $product_id = $this->ReadPropertyString('product_id');
-        $with_wifi_strength = $this->ReadPropertyBoolean('with_wifi_strength');
-
-        $params = [
-            'home_id'      => $home['id'],
-            'device_types' => ['NACamera', 'NOC', 'NDB']
-        ];
-        $url = $this->build_url('https://' . self::$api_server . '/api/homestatus', $params);
-
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGetWithAuth', 'Url' => $url];
-        $data = $this->SendDataToParent(json_encode($SendData));
-
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
-
-        $jdata = json_decode($data, true);
-        if ($jdata['status'] == 'ok') {
-            $jdata = json_decode($jdata['data'], true);
-
-            $modules = $this->GetArrayElem($jdata, 'body.home.modules', '');
-            if ($modules != '') {
-                foreach ($modules as $module) {
-                    if ($product_id != $module['id']) {
-                        continue;
-                    }
-                    $this->SendDebug(__FUNCTION__, 'module=' . print_r($module, true), 0);
-
-                    if ($with_wifi_strength) {
-                        $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
-                        $this->SendDebug(__FUNCTION__, 'wifi_strength=' . $wifi_strength, 0);
-                        $this->SetValue('WifiStrength', $wifi_strength);
-                    }
-                }
-            }
-        }
-    }
-
-    private function GetHomeData()
-    {
-        if ($this->HasActiveParent() == false) {
-            $this->SendDebug(__FUNCTION__, 'has no active parent/gateway', 0);
-            $log_no_parent = $this->ReadPropertyBoolean('log_no_parent');
-            if ($log_no_parent) {
-                $this->LogMessage($this->Translate('Instance has no active gateway'), KL_WARNING);
-            }
-            return false;
-        }
-
-        $home_id = $this->ReadPropertyString('home_id');
-        $product_id = $this->ReadPropertyString('product_id');
-
-        $url = 'https://' . self::$api_server . '/api/homesdata';
-
-        $postdata = [
-            'home_id'       => $home_id,
-            'gateway_types' => ['NACamera', 'NOC', 'NDB', 'NSD', 'NCO'],
-        ];
-        $pdata = json_encode($postdata);
-
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
-        $data = $this->SendDataToParent(json_encode($SendData));
-
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
-
-        $jdata = json_decode($data, true);
-        if ($jdata['status'] == 'ok') {
-            $jdata = json_decode($jdata['data'], true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-
-            $homes = $this->GetArrayElem($jdata, 'body.homes', '');
-            $this->SendDebug(__FUNCTION__, 'homes=' . print_r($homes, true), 0);
-            if ($homes != '') {
-                foreach ($homes as $home) {
-                    if (isset($home['id']) && $home['id'] != $home_id) {
-                        continue;
-                    }
-                    $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
-
-                    $NOC = $this->GetArrayElem($home, 'NOC', '');
-                    $this->SendDebug(__FUNCTION__, 'NOC=' . print_r($NOC, true), 0);
-                }
-            }
-        }
     }
 
     private function cmp_events($a, $b)
@@ -2519,7 +2447,8 @@ class NetatmoSecurityCamera extends IPSModule
     {
         $with_local_detection = $this->ReadPropertyBoolean('with_local_detection');
 
-        $is_local = $this->GetBuffer('is_local');
+        // is_local von Netatmo unzuverlässig, daher bewusst ignoriert
+        // $is_local = $this->GetBuffer('is_local');
         $is_local = true;
         if ($is_local == false) {
             if ($with_local_detection) {
@@ -2553,8 +2482,8 @@ class NetatmoSecurityCamera extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGet', 'Url' => $url];
         $data = $this->SendDataToParent(json_encode($SendData));
         if ($data != '') {
-            $jdata = json_decode($data, true);
-            $response = json_decode($jdata['data'], true);
+            $jdata = @json_decode((string) $data, true);
+            $response = @json_decode((string) $this->GetArrayElem($jdata, 'data', ''), true);
             $s .= ', vpn response=' . print_r($response, true);
             $local_url1 = $this->GetArrayElem($response, 'local_url', '');
             if ($local_url1 != '' && preg_match('#^.*://([^/]*)#', $local_url1, $r)) {
@@ -2580,8 +2509,8 @@ class NetatmoSecurityCamera extends IPSModule
                 $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGet', 'Url' => $url];
                 $data = $this->SendDataToParent(json_encode($SendData));
                 if ($data != '') {
-                    $jdata = json_decode($data, true);
-                    $response = json_decode($jdata['data'], true);
+                    $jdata = @json_decode((string) $data, true);
+                    $response = @json_decode((string) $this->GetArrayElem($jdata, 'data', ''), true);
                     $s .= ', local response=' . print_r($response, true);
                     $local_url2 = $this->GetArrayElem($response, 'local_url', '');
                     if ($local_url1 == $local_url2) {
@@ -2809,13 +2738,13 @@ class NetatmoSecurityCamera extends IPSModule
     public function GetTimeline(bool $withDeleted)
     {
         $data = $this->GetEvents();
-        $events = json_decode($data, true);
+        $events = @json_decode((string) $data, true);
         if ($events == false) {
             $events = [];
         }
 
         $data = $this->GetNotifications();
-        $notifications = json_decode($data, true);
+        $notifications = @json_decode((string) $data, true);
         if ($notifications == false) {
             $notifications = [];
         }
@@ -2826,7 +2755,7 @@ class NetatmoSecurityCamera extends IPSModule
         $timeline = [];
 
         foreach ($events as $event) {
-            $deleted = isset($event['deleted']) ? $event['deleted'] : false;
+            $deleted = $event['deleted'] ?? false;
             if ($withDeleted == false && $deleted == true) {
                 continue;
             }
@@ -2851,8 +2780,8 @@ class NetatmoSecurityCamera extends IPSModule
         foreach ($notifications as $notification) {
             $id = $notification['id'];
             $tstamp = $notification['tstamp'];
-            $event_type = isset($notification['event_type']) ? $notification['event_type'] : '';
-            $subevent_id = isset($notification['subevent_id']) ? $notification['subevent_id'] : '';
+            $event_type = $notification['event_type'] ?? '';
+            $subevent_id = $notification['subevent_id'] ?? '';
 
             if ($id != '') {
                 $tstamp = $notification['tstamp'];
@@ -3390,7 +3319,7 @@ class NetatmoSecurityCamera extends IPSModule
 
         $webhook_script = $this->ReadPropertyInteger('webhook_script');
 
-        $mode = isset($_GET['result']) ? $_GET['result'] : 'html';
+        $mode = $_GET['result'] ?? 'html';
         $opts = [
             'InstanceID'  => $this->InstanceID,
             'command'     => $command,
@@ -3406,7 +3335,7 @@ class NetatmoSecurityCamera extends IPSModule
             case 'video':
                 if (isset($_GET['live'])) {
                     if ($this->GetValue('CameraStatus') == self::$CAMERA_STATUS_ON) {
-                        $resolution = isset($_GET['resolution']) ? $_GET['resolution'] : 'high';
+                        $resolution = $_GET['resolution'] ?? 'high';
                         $this->SendDebug(__FUNCTION__, 'option: live, resolution=' . $resolution, 0);
                         $url = $this->GetLiveVideoUrl($resolution, $preferLocal);
                     } else {
@@ -3416,7 +3345,7 @@ class NetatmoSecurityCamera extends IPSModule
                 }
                 if (isset($_GET['event_id'])) {
                     $event_id = $_GET['event_id'];
-                    $resolution = isset($_GET['resolution']) ? $_GET['resolution'] : 'high';
+                    $resolution = $_GET['resolution'] ?? 'high';
                     $this->SendDebug(__FUNCTION__, 'option: event_id=' . $event_id . ', resolution=' . $resolution, 0);
                     if ($event_id == '') {
                         $err = 'event_id missing';
@@ -3959,6 +3888,14 @@ class NetatmoSecurityCamera extends IPSModule
         $path = $this->GetUserDir(true) . $path;
         $this->SendDebug(__FUNCTION__, 'cleanup path ' . $path, 0);
 
+        // z. B. wenn das Verzeichnis (noch) nicht existiert oder nicht gemountet ist
+        if (is_dir($path) == false) {
+            $err = 'path ' . $path . ' is not accessible';
+            $this->SendDebug(__FUNCTION__, $err, 0);
+            $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_WARNING);
+            return false;
+        }
+
         $age = $max_age * 24 * 60 * 60;
         $this->SendDebug(__FUNCTION__, '* cleanup files', 0);
 
@@ -3966,62 +3903,70 @@ class NetatmoSecurityCamera extends IPSModule
         $n_files_deleted = 0;
         $n_dirs_total = 0;
         $n_dirs_deleted = 0;
-        $directory = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
-        $objects = new RecursiveIteratorIterator($directory, RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($objects as $object) {
-            $isFile = $object->isFile();
-            if (!$isFile) {
-                continue;
+        try {
+            $directory = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
+            $objects = new RecursiveIteratorIterator($directory, RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($objects as $object) {
+                $isFile = $object->isFile();
+                if (!$isFile) {
+                    continue;
+                }
+                $pathname = $object->getPathname();
+                $a = $now - filemtime($pathname);
+                $too_young = ($a < $age);
+                $n_files_total++;
+                if (!$verbose && $too_young) {
+                    continue;
+                }
+                $this->SendDebug(__FUNCTION__, '  name=' . $object->getPathname() . ', age=' . floor(($a / 86400)) . ' => ' . ($too_young ? 'skip' : 'delete'), 0);
+                if ($too_young) {
+                    continue;
+                }
+                $n_files_deleted++;
+                if (!unlink($pathname)) {
+                    $err = 'unable to delete file ' . $pathname;
+                    $this->SendDebug(__FUNCTION__, $err, 0);
+                    $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
+                }
             }
-            $pathname = $object->getPathname();
-            $a = $now - filemtime($pathname);
-            $too_young = ($a < $age);
-            $n_files_total++;
-            if (!$verbose && $too_young) {
-                continue;
-            }
-            $this->SendDebug(__FUNCTION__, '  name=' . $object->getPathname() . ', age=' . floor(($a / 86400)) . ' => ' . ($too_young ? 'skip' : 'delete'), 0);
-            if ($too_young) {
-                continue;
-            }
-            $n_files_deleted++;
-            if (!unlink($pathname)) {
-                $err = 'unable to delete file ' . $pathname;
-                $this->SendDebug(__FUNCTION__, $err, 0);
-                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
-            }
-        }
-        $this->SendDebug(__FUNCTION__, '* cleanup dirs', 0);
-        $directory = new RecursiveDirectoryIterator($path);
-        $objects = new RecursiveIteratorIterator($directory, RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($objects as $object) {
-            $pathname = $object->getPathname();
-            $basename = basename($pathname);
-            if ($basename == '.' || $basename == '..') {
-                continue;
-            }
-            $isDir = $object->isDir();
-            if (!$isDir) {
-                continue;
-            }
-            $n_dirs_total++;
+            $this->SendDebug(__FUNCTION__, '* cleanup dirs', 0);
+            $directory = new RecursiveDirectoryIterator($path);
+            $objects = new RecursiveIteratorIterator($directory, RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($objects as $object) {
+                $pathname = $object->getPathname();
+                $basename = basename($pathname);
+                if ($basename == '.' || $basename == '..') {
+                    continue;
+                }
+                $isDir = $object->isDir();
+                if (!$isDir) {
+                    continue;
+                }
+                $n_dirs_total++;
 
-            $filenames = scandir($pathname);
-            $n_child = count($filenames) - 2; // not only '.' and '..'
+                $filenames = scandir($pathname);
+                $n_child = count($filenames) - 2; // not only '.' and '..'
 
-            if (!$verbose && $n_child > 0) {
-                continue;
+                if (!$verbose && $n_child > 0) {
+                    continue;
+                }
+                $this->SendDebug(__FUNCTION__, '  name=' . $pathname . ', childs=' . $n_child . ' => ' . ($n_child > 0 ? 'skip' : 'delete'), 0);
+                if ($n_child > 0) {
+                    continue;
+                }
+                $n_dirs_deleted++;
+                if (!rmdir($pathname)) {
+                    $err = 'unable to delete directory ' . $pathname;
+                    $this->SendDebug(__FUNCTION__, $err, 0);
+                    $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
+                }
             }
-            $this->SendDebug(__FUNCTION__, '  name=' . $pathname . ', childs=' . $n_child . ' => ' . ($n_child > 0 ? 'skip' : 'delete'), 0);
-            if ($n_child > 0) {
-                continue;
-            }
-            $n_dirs_deleted++;
-            if (!rmdir($pathname)) {
-                $err = 'unable to delete directory ' . $pathname;
-                $this->SendDebug(__FUNCTION__, $err, 0);
-                $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_NOTIFY);
-            }
+        } catch (UnexpectedValueException $e) {
+            // z. B. wenn das Verzeichnis während der Bereinigung nicht mehr erreichbar ist
+            $err = 'path ' . $path . ': ' . $e->getMessage();
+            $this->SendDebug(__FUNCTION__, $err, 0);
+            $this->LogMessage(__FUNCTION__ . ': ' . $err, KL_WARNING);
+            return false;
         }
         $msg = 'files deleted=' . $n_files_deleted . '/' . $n_files_total . ', dirs deleted=' . $n_dirs_deleted . '/' . $n_dirs_total;
         $this->SendDebug(__FUNCTION__, $msg, 0);
@@ -4248,6 +4193,9 @@ class NetatmoSecurityCamera extends IPSModule
     // Wifi-Strength
     private function map_wifi_strength($strength)
     {
+        if (is_numeric($strength) == false) {
+            return false;
+        }
         if ($strength <= 56) {
             $val = self::$WIFI_HIGH;
         } elseif ($strength <= 71) {
@@ -4263,7 +4211,7 @@ class NetatmoSecurityCamera extends IPSModule
 
     private function wifi_strength2text($strength)
     {
-        return $this->CheckVarProfile4Value('NetatmoSecurity.WifiStrength', $status);
+        return $this->CheckVarProfile4Value('NetatmoSecurity.WifiStrength', $strength);
     }
 
     private function wifi_strength2icon($strength)
@@ -4296,6 +4244,7 @@ class NetatmoSecurityCamera extends IPSModule
     public function EventType2Text(string $event_type)
     {
         $txt = $this->event_type2text($event_type);
+        return $txt;
     }
 
     public function WifiStrength2Icon(string $wifi_strength, bool $asPath)
@@ -4311,6 +4260,7 @@ class NetatmoSecurityCamera extends IPSModule
     public function WifiStrength2Text(string $wifi_strength)
     {
         $txt = $this->wifi_strength2text($wifi_strength);
+        return $txt;
     }
 
     private function GetImageCacheDir()
@@ -4403,7 +4353,8 @@ class NetatmoSecurityCamera extends IPSModule
                 if ($is_ok) {
                     $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
                     $time_start = microtime(true);
-                    $data = @file_get_contents($url);
+                    $ctx = stream_context_create(['http' => ['timeout' => self::$image_fetch_timeout]]);
+                    $data = @file_get_contents($url, false, $ctx);
                     $duration = round(microtime(true) - $time_start, 2);
                     $httpcode = 0;
                     if ($data == false) {
@@ -4417,6 +4368,17 @@ class NetatmoSecurityCamera extends IPSModule
                             $httpcode = $r[1];
                         } else {
                             $this->SendDebug(__FUNCTION__, 'missing http_response_header', 0);
+                        }
+                        // bei Redirects enthält $http_response_header mehrere Antworten, der letzte Content-Type zählt
+                        $content_type = '';
+                        foreach ((array) ($http_response_header ?? []) as $h) {
+                            if (preg_match('/^Content-Type:\s*([^;\s]+)/i', $h, $r)) {
+                                $content_type = strtolower($r[1]);
+                            }
+                        }
+                        if ($content_type != '' && substr($content_type, 0, 6) != 'image/') {
+                            $this->SendDebug(__FUNCTION__, 'unexpected content-type "' . $content_type . '", data=' . substr($data, 0, 200), 0);
+                            $is_ok = false;
                         }
                     }
                     $this->SendDebug(__FUNCTION__, ' => httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);

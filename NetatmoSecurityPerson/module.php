@@ -12,6 +12,8 @@ class NetatmoSecurityPerson extends IPSModule
 
     private static $api_server = 'api.netatmo.com';
 
+    private static $image_fetch_timeout = 15; // Sekunden
+
     public function __construct(string $InstanceID)
     {
         parent::__construct($InstanceID);
@@ -158,12 +160,14 @@ class NetatmoSecurityPerson extends IPSModule
             return $formElements;
         }
 
+        /*
         $formElements[] = [
             'type'    => 'CheckBox',
             'enabled' => false,
             'name'    => 'module_disable',
             'caption' => 'Disable instance'
         ];
+         */
 
         $formElements[] = [
             'type'    => 'ExpansionPanel',
@@ -298,7 +302,8 @@ class NetatmoSecurityPerson extends IPSModule
                                     $this->WriteAttributeString('face_url', $url);
                                     $this->SendDebug(__FUNCTION__, 'face_url=' . $url, 0);
 
-                                    $data = @file_get_contents($url);
+                                    $ctx = stream_context_create(['http' => ['timeout' => self::$image_fetch_timeout]]);
+                                    $data = @file_get_contents($url, false, $ctx);
                                     if ($data != false) {
                                         $this->SetMediaContent('Portrait', $data);
                                     }
@@ -387,8 +392,12 @@ class NetatmoSecurityPerson extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
-        return $jdata['status'];
+        $jdata = @json_decode((string) $data, true);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'no valid response from gateway', 0);
+            return false;
+        }
+        return $this->GetArrayElem($jdata, 'status', false);
     }
 
     public function SetPersonHome()

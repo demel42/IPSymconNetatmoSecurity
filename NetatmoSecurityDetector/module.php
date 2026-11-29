@@ -207,6 +207,8 @@ class NetatmoSecurityDetector extends IPSModule
         $this->SetReceiveDataFilter($dataFilter);
          */
 
+        $this->RestoreMuteRelease();
+
         $this->MaintainStatus(IS_ACTIVE);
     }
 
@@ -215,6 +217,10 @@ class NetatmoSecurityDetector extends IPSModule
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->RestoreMuteRelease();
+            }
         }
     }
 
@@ -429,6 +435,8 @@ class NetatmoSecurityDetector extends IPSModule
                     $n_chg_events = 0;
                     $n_del_events = 0;
                     $homes = $this->GetArrayElem($jdata, 'states.homes', '');
+                    // die Ereignisse (/api/getevents) liegen getrennt von den Zuständen unter 'events.homes'
+                    $events_homes = (array) $this->GetArrayElem($jdata, 'events.homes', []);
                     if ($homes != '') {
                         foreach ($homes as $home) {
                             if (isset($home['id']) && $home['id'] != $home_id) {
@@ -444,8 +452,10 @@ class NetatmoSecurityDetector extends IPSModule
 
                                     if ($with_wifi_strength) {
                                         $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
-                                        $this->SendDebug(__FUNCTION__, 'wifi_strength=' . $wifi_strength, 0);
-                                        $this->SetValue('WifiStrength', $wifi_strength);
+                                        $this->SendDebug(__FUNCTION__, 'wifi_strength=' . var_export($wifi_strength, true), 0);
+                                        if (is_int($wifi_strength)) {
+                                            $this->SetValue('WifiStrength', $wifi_strength);
+                                        }
                                     }
                                 }
                             }
@@ -457,14 +467,21 @@ class NetatmoSecurityDetector extends IPSModule
                             $s = $this->GetMediaContent('Events');
                             $prev_events = json_decode((string) $s, true);
                             $this->SendDebug(__FUNCTION__, 'prev_events=' . print_r($prev_events, true), 0);
-                            $events = $this->GetArrayElem($home, 'events', '');
+                            $events = '';
+                            foreach ($events_homes as $events_home) {
+                                if (isset($events_home['id']) && isset($home['id']) && $events_home['id'] != $home['id']) {
+                                    continue;
+                                }
+                                $events = $this->GetArrayElem($events_home, 'events', '');
+                                break;
+                            }
                             $this->SendDebug(__FUNCTION__, 'events=' . print_r($events, true), 0);
                             if ($events != '') {
                                 $this->SendDebug(__FUNCTION__, 'n_events=' . count($events), 0);
                                 $vars = [];
                                 foreach ($events as $event) {
                                     $this->SendDebug(__FUNCTION__, 'event=' . print_r($event, true), 0);
-                                    if ($product_id != $event['module_id']) {
+                                    if ($product_id != ($event['module_id'] ?? '')) {
                                         continue;
                                     }
                                     $this->SendDebug(__FUNCTION__, 'decode event=' . print_r($event, true), 0);
@@ -563,12 +580,8 @@ class NetatmoSecurityDetector extends IPSModule
                                             break;
                                         case 'battery_status':
                                             $sub_type = $this->GetArrayElem($event, 'sub_type', '');
-                                            $type = ($sub_type == 1) ? 'battery_low' : 'battery_very_low';
-                                            if ($sub_type == 1) {
-                                                $type = 'battery_low';
-                                            } else {
-                                                $type = 'battery_very_low';
-                                            }
+                                            // laut Netatmo: 0 = low, 1 = very low
+                                            $type = ($sub_type == 1) ? 'battery_very_low' : 'battery_low';
                                             break;
                                         case 'new_device':
                                             /*
@@ -595,7 +608,7 @@ class NetatmoSecurityDetector extends IPSModule
                                     }
 
                                     if ($ident != '') {
-                                        $v = isset($vars[$ident]) ? $vars[$ident] : [];
+                                        $v = $vars[$ident] ?? [];
                                         $v['tstamp'] = $tstamp;
                                         $v['value'] = $value;
                                         $vars[$ident] = $v;
@@ -929,38 +942,6 @@ class NetatmoSecurityDetector extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
-    private function build_url($url, $params)
-    {
-        $p = '';
-        if (is_array($params)) {
-            $r = [];
-            foreach ($params as $param => $value) {
-                if (is_array($value)) {
-                    foreach ($value as $v) {
-                        $r[] = $param . '=' . rawurlencode(strval($v));
-                    }
-                } elseif (is_null($value)) {
-                    $r[] = $param;
-                } else {
-                    $r[] = $param . '=' . rawurlencode(strval($value));
-                }
-            }
-            if ($r != []) {
-                $p = '?' . implode('&', $r);
-            }
-        }
-        return $url . $p;
-    }
-
-    private function build_header($headerfields)
-    {
-        $header = [];
-        foreach ($headerfields as $key => $value) {
-            $header[] = $key . ': ' . $value;
-        }
-        return $header;
-    }
-
     public function DeleteEvent(string $event_id)
     {
         if ($this->HasActiveParent() == false) {
@@ -977,7 +958,11 @@ class NetatmoSecurityDetector extends IPSModule
 
         $event = false;
         $data = $this->GetEvents();
-        $events = json_decode($data, true);
+        $events = @json_decode((string) $data, true);
+        if (is_array($events) == false) {
+            $this->SendDebug(__FUNCTION__, 'no events available', 0);
+            return false;
+        }
         foreach ($events as $e) {
             if ($event_id == $e['id']) {
                 $event = $e;
@@ -1008,8 +993,8 @@ class NetatmoSecurityDetector extends IPSModule
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
 
-        $jdata = json_decode($data, true);
-        $status = isset($jdata['status']) ? $jdata['status'] : 'error';
+        $jdata = @json_decode((string) $data, true);
+        $status = $jdata['status'] ?? 'error';
         $this->SendDebug(__FUNCTION__, 'event_id ' . $event_id . ' deleted => ' . $status, 0);
 
         if ($status == 'ok') {
@@ -1023,102 +1008,6 @@ class NetatmoSecurityDetector extends IPSModule
         }
 
         return $status == 'ok';
-    }
-
-    private function GetHomeStatus()
-    {
-        if ($this->HasActiveParent() == false) {
-            $this->SendDebug(__FUNCTION__, 'has no active parent/gateway', 0);
-            $log_no_parent = $this->ReadPropertyBoolean('log_no_parent');
-            if ($log_no_parent) {
-                $this->LogMessage($this->Translate('Instance has no active gateway'), KL_WARNING);
-            }
-            return false;
-        }
-
-        $home_id = $this->ReadPropertyString('home_id');
-        $product_id = $this->ReadPropertyString('product_id');
-        $with_wifi_strength = $this->ReadPropertyBoolean('with_wifi_strength');
-
-        $params = [
-            'home_id'      => $home['id'],
-            'device_types' => ['NSD', 'NCO'],
-        ];
-        $url = $this->build_url('https://' . self::$api_server . '/api/homestatus', $params);
-
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGetWithAuth', 'Url' => $url];
-        $data = $this->SendDataToParent(json_encode($SendData));
-
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
-
-        $jdata = json_decode($data, true);
-        if ($jdata['status'] == 'ok') {
-            $jdata = json_decode($jdata['data'], true);
-
-            $modules = $this->GetArrayElem($jdata, 'body.home.modules', '');
-            if ($modules != '') {
-                foreach ($modules as $module) {
-                    if ($product_id != $module['id']) {
-                        continue;
-                    }
-                    $this->SendDebug(__FUNCTION__, 'module=' . print_r($module, true), 0);
-
-                    $last_seen = $this->GetArrayElem($module, 'last_seen', 0);
-                    $this->SetValue('LastSeen', $last_seen);
-
-                    if ($with_wifi_strength) {
-                        $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
-                        $this->SendDebug(__FUNCTION__, 'wifi_strength=' . $wifi_strength, 0);
-                        $this->SetValue('WifiStrength', $wifi_strength);
-                    }
-                }
-            }
-        }
-    }
-
-    private function GetHomeData()
-    {
-        if ($this->HasActiveParent() == false) {
-            $this->SendDebug(__FUNCTION__, 'has no active parent/gateway', 0);
-            $log_no_parent = $this->ReadPropertyBoolean('log_no_parent');
-            if ($log_no_parent) {
-                $this->LogMessage($this->Translate('Instance has no active gateway'), KL_WARNING);
-            }
-            return false;
-        }
-
-        $home_id = $this->ReadPropertyString('home_id');
-        $product_id = $this->ReadPropertyString('product_id');
-
-        $url = 'https://' . self::$api_server . '/api/homesdata';
-
-        $postdata = [
-            'home_id'       => $home_id,
-            'gateway_types' => ['NSD', 'NCO'],
-        ];
-        $pdata = json_encode($postdata);
-
-        $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
-        $data = $this->SendDataToParent(json_encode($SendData));
-
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
-
-        $jdata = json_decode($data, true);
-        if ($jdata['status'] == 'ok') {
-            $jdata = json_decode($jdata['data'], true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-
-            $homes = $this->GetArrayElem($jdata, 'body.homes', '');
-            $this->SendDebug(__FUNCTION__, 'homes=' . print_r($homes, true), 0);
-            if ($homes != '') {
-                foreach ($homes as $home) {
-                    if (isset($home['id']) && $home['id'] != $home_id) {
-                        continue;
-                    }
-                    $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
-                }
-            }
-        }
     }
 
     public function GetEvents()
@@ -1165,6 +1054,24 @@ class NetatmoSecurityDetector extends IPSModule
         $this->MaintainTimer('MuteRelease', 0);
     }
 
+    // Timer gehen bei einem Neustart verloren: Stummschaltung anhand des letzten Setzens von 'Muted' wiederherstellen bzw. aufheben
+    private function RestoreMuteRelease()
+    {
+        @$varID = $this->GetIDForIdent('Muted');
+        if ($varID == false) {
+            return;
+        }
+        if ($this->GetValue('Muted') == false) {
+            $this->MaintainTimer('MuteRelease', 0);
+            return;
+        }
+        $updated = IPS_GetVariable($varID)['VariableUpdated'];
+        $remaining = $updated + self::$MUTE_RELEASE - time();
+        $this->SendDebug(__FUNCTION__, 'muted since ' . date('d.m.Y H:i:s', $updated) . ', remaining=' . $remaining . 's', 0);
+        // nicht direkt zurücksetzen (ApplyChanges läuft beim Start ggf. vor KR_READY), sondern über den Timer
+        $this->MaintainTimer('MuteRelease', max($remaining, 1) * 1000);
+    }
+
     public function RequestAction($ident, $value)
     {
         if ($this->LocalRequestAction($ident, $value)) {
@@ -1178,6 +1085,9 @@ class NetatmoSecurityDetector extends IPSModule
     // Wifi-Strength
     private function map_wifi_strength($strength)
     {
+        if (is_numeric($strength) == false) {
+            return false;
+        }
         if ($strength <= 56) {
             $val = self::$WIFI_HIGH;
         } elseif ($strength <= 71) {
@@ -1193,7 +1103,7 @@ class NetatmoSecurityDetector extends IPSModule
 
     private function wifi_strength2text($strength)
     {
-        return $this->CheckVarProfile4Value('NetatmoSecurity.WifiStrength', $status);
+        return $this->CheckVarProfile4Value('NetatmoSecurity.WifiStrength', $strength);
     }
 
     private function wifi_strength2icon($strength)
@@ -1222,5 +1132,6 @@ class NetatmoSecurityDetector extends IPSModule
     public function WifiStrength2Text(string $wifi_strength)
     {
         $txt = $this->wifi_strength2text($wifi_strength);
+        return $txt;
     }
 }

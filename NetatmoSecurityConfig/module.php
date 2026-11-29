@@ -89,11 +89,11 @@ class NetatmoSecurityConfig extends IPSModule
 
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
-        $jdata = json_decode($data, true);
+        $jdata = @json_decode((string) $data, true);
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
         if (is_array($jdata)) {
-            $homes = $this->GetArrayElem($jdata, 'config.homes', '');
+            $homes = (array) $this->GetArrayElem($jdata, 'config.homes', []);
             foreach ($homes as $home) {
                 $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
                 if (!isset($home['id'])) {
@@ -105,8 +105,11 @@ class NetatmoSecurityConfig extends IPSModule
                     $modules = $home['modules'];
                     if (is_array($modules)) {
                         foreach ($modules as $module) {
+                            if (isset($module['id']) == false || isset($module['type']) == false) {
+                                continue;
+                            }
                             $product_id = $module['id'];
-                            $product_name = $module['name'];
+                            $product_name = $this->GetArrayElem($module, 'name', 'ID:' . $product_id);
                             $product_type = $module['type'];
                             switch ($product_type) {
                                 case 'NACamera':

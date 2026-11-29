@@ -176,7 +176,7 @@ class NetatmoSecurityIO extends IPSModule
             }
             IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',"AddWebhook", "");');
             $module_disable = $this->ReadPropertyBoolean('module_disable');
-            if ($module_disable == false) {
+            if ($module_disable == false && $this->CheckStatus() != self::$STATUS_INVALID) {
                 $this->MaintainTimer('UpdateData', 1000);
             }
         }
@@ -230,6 +230,7 @@ class NetatmoSecurityIO extends IPSModule
         }
         if ($oauth_type == self::$CONNECTION_OAUTH) {
             if ($this->GetConnectUrl() == false) {
+                $this->MaintainTimer('UpdateData', 0);
                 $this->MaintainStatus(self::$IS_NOSYMCONCONNECT);
                 return;
             }
@@ -255,6 +256,7 @@ class NetatmoSecurityIO extends IPSModule
                 if ($webhook_baseurl == '') {
                     $webhook_baseurl = $this->GetConnectUrl();
                     if ($webhook_baseurl == '') {
+                        $this->MaintainTimer('UpdateData', 0);
                         $this->MaintainStatus(self::$IS_NOWEBHOOK);
                         return;
                     }
@@ -427,11 +429,11 @@ class NetatmoSecurityIO extends IPSModule
                 $statuscode = self::$IS_INVALIDDATA;
                 $err = 'no data';
             } else {
-                $jbody = json_decode($body, true);
-                if ($jbody == '') {
+                $jbody = @json_decode((string) $body, true);
+                if ($jbody == false) {
                     $statuscode = self::$IS_NODATA;
                     $err = 'malformed response';
-                } elseif (isset($jdata['refresh_token']) == false) {
+                } elseif (isset($jbody['refresh_token']) == false) {
                     $statuscode = self::$IS_INVALIDDATA;
                     $err = 'malformed response';
                 }
@@ -444,7 +446,7 @@ class NetatmoSecurityIO extends IPSModule
             $this->MaintainStatus($statuscode);
             return false;
         }
-        return $jdata;
+        return $jbody;
     }
 
     private function FetchRefreshToken($code)
@@ -470,9 +472,9 @@ class NetatmoSecurityIO extends IPSModule
             $data = $this->GetBuffer('ApiAccessToken');
             if ($data != '') {
                 $jtoken = json_decode($data, true);
-                $access_token = isset($jtoken['access_token']) ? $jtoken['access_token'] : '';
-                $expiration = isset($jtoken['expiration']) ? $jtoken['expiration'] : 0;
-                $type = isset($jtoken['type']) ? $jtoken['type'] : self::$CONNECTION_UNDEFINED;
+                $access_token = $jtoken['access_token'] ?? '';
+                $expiration = $jtoken['expiration'] ?? 0;
+                $type = $jtoken['type'] ?? self::$CONNECTION_UNDEFINED;
                 if ($type != self::$CONNECTION_OAUTH) {
                     if ($type != self::$CONNECTION_UNDEFINED) {
                         $this->WriteAttributeString('ApiRefreshToken', '');
@@ -742,7 +744,7 @@ class NetatmoSecurityIO extends IPSModule
                 ],
                 [
                     'type'    => 'NumberSpinner',
-                    'minimum' => 0,
+                    'minimum' => 1,
                     'suffix'  => 'Seconds',
                     'name'    => 'curl_exec_timeout',
                     'caption' => 'Timeout of an HTTP call'
@@ -980,7 +982,7 @@ class NetatmoSecurityIO extends IPSModule
                     $ret = $this->GetLastData();
                     break;
                 case 'ClearLastData':
-                    $parts = isset($jdata['Parts']) ? $jdata['Parts'] : [];
+                    $parts = $jdata['Parts'] ?? [];
                     $ret = $this->ClearLastData($parts);
                     break;
                 case 'CmdUrlGet':
@@ -1085,6 +1087,7 @@ class NetatmoSecurityIO extends IPSModule
         }
 
         $this->MaintainStatus(IS_ACTIVE);
+        $this->MaintainTimer('UpdateData', 1000);
     }
 
     private function GetApiAccessToken()
@@ -1101,9 +1104,9 @@ class NetatmoSecurityIO extends IPSModule
                 $client_secret = $this->ReadPropertyString('Netatmo_Secret');
 
                 $jtoken = json_decode($this->GetBuffer('ApiAccessToken'), true);
-                $access_token = isset($jtoken['access_token']) ? $jtoken['access_token'] : '';
-                $expiration = isset($jtoken['expiration']) ? $jtoken['expiration'] : 0;
-                $type = isset($jtoken['type']) ? $jtoken['type'] : self::$CONNECTION_UNDEFINED;
+                $access_token = $jtoken['access_token'] ?? '';
+                $expiration = $jtoken['expiration'] ?? 0;
+                $type = $jtoken['type'] ?? self::$CONNECTION_UNDEFINED;
                 if ($type != self::$CONNECTION_DEVELOPER) {
                     if ($type != self::$CONNECTION_UNDEFINED) {
                         $this->WriteAttributeString('ApiRefreshToken', '');
@@ -1327,8 +1330,13 @@ class NetatmoSecurityIO extends IPSModule
                 $err = '';
                 $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
                 if ($statuscode == 0) {
-                    $jstates = json_decode($data, true);
+                    $jstates = @json_decode((string) $data, true);
                     $this->SendDebug(__FUNCTION__, 'jstates=' . print_r($jstates, true), 0);
+                    $api_status = is_array($jstates) ? $this->GetArrayElem($jstates, 'status', '') : '';
+                    if ($api_status != 'ok') {
+                        $err = 'got status "' . $api_status . '"';
+                        $statuscode = self::$IS_INVALIDDATA;
+                    }
                 }
                 if ($statuscode) {
                     if ($statuscode == self::$IS_FORBIDDEN) {
@@ -1347,7 +1355,12 @@ class NetatmoSecurityIO extends IPSModule
                     IPS_SemaphoreLeave($this->SemaphoreID);
                     return;
                 }
-                $states_homes[] = $jstates['body']['home'];
+                $states_home = $this->GetArrayElem($jstates, 'body.home', '');
+                if (is_array($states_home)) {
+                    $states_homes[] = $states_home;
+                } else {
+                    $this->SendDebug(__FUNCTION__, 'home_id=' . $home['id'] . ': missing body.home in homestatus', 0);
+                }
             }
             $jdata_states = [
                 'homes' => $states_homes,
@@ -1389,7 +1402,12 @@ class NetatmoSecurityIO extends IPSModule
                 $err = '';
                 $statuscode = $this->do_HttpRequest($url, $header, '', 'GET', $data, $err);
                 if ($statuscode == 0) {
-                    $jevents = json_decode($data, true);
+                    $jevents = @json_decode((string) $data, true);
+                    $api_status = is_array($jevents) ? $this->GetArrayElem($jevents, 'status', '') : '';
+                    if ($api_status != 'ok') {
+                        $err = 'got status "' . $api_status . '"';
+                        $statuscode = self::$IS_INVALIDDATA;
+                    }
                 }
                 if ($statuscode) {
                     if ($statuscode == self::$IS_FORBIDDEN) {
@@ -1408,7 +1426,12 @@ class NetatmoSecurityIO extends IPSModule
                     IPS_SemaphoreLeave($this->SemaphoreID);
                     return;
                 }
-                $events_homes[] = $jevents['body']['home'];
+                $events_home = $this->GetArrayElem($jevents, 'body.home', '');
+                if (is_array($events_home)) {
+                    $events_homes[] = $events_home;
+                } else {
+                    $this->SendDebug(__FUNCTION__, 'home_id=' . $home['id'] . ': missing body.home in getevents', 0);
+                }
             }
             $jdata_events = [
                 'homes' => $events_homes,
@@ -1447,18 +1470,24 @@ class NetatmoSecurityIO extends IPSModule
         $this->SetUpdateInterval();
     }
 
-	/*
+    /*
     private function CyclicUpdateData()
     {
         $this->ClearLastData(['states', 'events']);
         $this->UpdateData();
     }
-	*/
+     */
 
     protected function ProcessHookData()
     {
         $this->SendDebug(__FUNCTION__, '_SERVER=' . print_r($_SERVER, true), 0);
         $this->SendDebug(__FUNCTION__, '_GET=' . print_r($_GET, true), 0);
+
+        $module_disable = $this->ReadPropertyBoolean('module_disable');
+        if ($module_disable) {
+            http_response_code(404);
+            die('Instance is disabled!');
+        }
 
         $root = realpath(__DIR__);
         $uri = $_SERVER['REQUEST_URI'];
@@ -1471,7 +1500,11 @@ class NetatmoSecurityIO extends IPSModule
             http_response_code(404);
             die('File not found!');
         }
-        $func = substr($uri, strlen($hook . '/'));
+        $path = parse_url($uri, PHP_URL_PATH);
+        $func = substr($path, strlen($hook));
+        if (substr($func, 0, 1) == '/') {
+            $func = substr($func, 1);
+        }
         $this->SendDebug(__FUNCTION__, 'func=' . $func, 0);
         if ($func == 'event') {
             $data = file_get_contents('php://input');
@@ -1587,7 +1620,9 @@ class NetatmoSecurityIO extends IPSModule
             'type'         => self::$CONNECTION_DEVELOPER
         ];
         $this->SetBuffer('ApiAccessToken', json_encode($jtoken));
-        $this->GetApiAccessToken();
+        if ($this->GetApiAccessToken() != false) {
+            $this->MaintainTimer('UpdateData', 1000);
+        }
         $this->ReloadForm();
     }
 
@@ -1684,6 +1719,9 @@ class NetatmoSecurityIO extends IPSModule
                     if ($status != 'ok') {
                         $err = 'got status "' . $status . '"';
                         $statuscode = self::$IS_INVALIDDATA;
+                    } else {
+                        // DELETE entfernt alle Webhooks, also auch die eigene URL => neu anlegen
+                        $add = true;
                     }
                 }
             }
@@ -1915,7 +1953,7 @@ class NetatmoSecurityIO extends IPSModule
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
         curl_setopt($ch, CURLOPT_HEADER, 0);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $curl_exec_timeout);
 
         $attempt = 1;
         $retry = false;

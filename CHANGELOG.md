@@ -1,5 +1,10 @@
 # Versions-Historie
 
+- 1.54.2 @ 01.12.2026 14:23
+  - Fix: Login (Developer-Key): der `state` des OAuth-Callbacks wird geprüft (max. 1 h gültig, nach erfolgreichem Login verbraucht; eine offene Instanz-Konfiguration wird danach neu geladen, damit der Login-Button wieder gültig ist); ein erneut geladener alter Callback wird abgewiesen und ändert den Instanz-Status nicht mehr; ein fehlgeschlagener Login ändert den Status nicht, solange noch ein gültiger Access-Token vorhanden ist
+  - update submodule CommonStubs
+    - Neu: _GetOAuthState()_, _CheckOAuthState()_, _ClearOAuthState()_ zur Prüfung des `state` beim OAuth-Login
+
 - 1.54.1 @ 29.11.2026 17:43
   - interne Änderungen
     - GitHub-Action (Style-Check) entfernt

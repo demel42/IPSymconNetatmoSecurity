@@ -269,16 +269,6 @@ class NetatmoSecurityIO extends IPSModule
         }
     }
 
-    private function random_string($length)
-    {
-        $result = '';
-        $characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-        for ($i = 0; $i < $length; $i++) {
-            $result .= substr($characters, rand(0, strlen($characters)), 1);
-        }
-        return $result;
-    }
-
     private function build_url($url, $params)
     {
         $p = '';
@@ -326,7 +316,7 @@ class NetatmoSecurityIO extends IPSModule
                 'client_id'    => $this->ReadPropertyString('Netatmo_Client'),
                 'redirect_uri' => $this->GetOAuthRedirectUri(),
                 'scope'        => implode(' ', self::$scopes),
-                'state'        => $this->random_string(16),
+                'state'        => $this->GetOAuthState(),
             ];
             $url = $this->build_url('https://' . self::$api_server . '/oauth2/authorize', $params);
         }
@@ -1019,12 +1009,26 @@ class NetatmoSecurityIO extends IPSModule
         return $this->GetConnectUrl() . $this->ReadPropertyString('hook') . '/oauth';
     }
 
+    // ist noch ein gültiger Access-Token vorhanden, ändert ein fehlgeschlagener Login den Status nicht
+    // (z.B. ein zweiter, parallel eintreffender Callback durch eine Link-Vorschau des Browsers)
+    private function HasValidAccessToken()
+    {
+        $jtoken = @json_decode((string) $this->GetBuffer('ApiAccessToken'), true);
+        $access_token = $jtoken['access_token'] ?? '';
+        $expiration = $jtoken['expiration'] ?? 0;
+        return $access_token != '' && $expiration > time();
+    }
+
     private function OAuthStep2($data)
     {
         if (isset($data['code']) == false) {
             $this->SendDebug(__FUNCTION__, 'item "code" ist missing in data=' . print_r($data, true), 0);
-            $this->MaintainStatus(self::$IS_INVALIDDATA);
-            $this->SetMultiBuffer('LastData', '');
+            if ($this->HasValidAccessToken()) {
+                $this->SendDebug(__FUNCTION__, 'valid access_token exists, status unchanged', 0);
+            } else {
+                $this->MaintainStatus(self::$IS_INVALIDDATA);
+                $this->SetMultiBuffer('LastData', '');
+            }
             return false;
         }
 
@@ -1064,8 +1068,12 @@ class NetatmoSecurityIO extends IPSModule
         if ($statuscode) {
             $this->LogMessage('url=' . $url . ', statuscode=' . $statuscode . ', err=' . $err, KL_WARNING);
             $this->SendDebug(__FUNCTION__, $err, 0);
-            $this->MaintainStatus($statuscode);
-            $this->SetMultiBuffer('LastData', '');
+            if ($this->HasValidAccessToken()) {
+                $this->SendDebug(__FUNCTION__, 'valid access_token exists, status unchanged', 0);
+            } else {
+                $this->MaintainStatus($statuscode);
+                $this->SetMultiBuffer('LastData', '');
+            }
             return false;
         }
 
@@ -1088,6 +1096,7 @@ class NetatmoSecurityIO extends IPSModule
 
         $this->MaintainStatus(IS_ACTIVE);
         $this->MaintainTimer('UpdateData', 1000);
+        return true;
     }
 
     private function GetApiAccessToken()
@@ -1578,8 +1587,15 @@ class NetatmoSecurityIO extends IPSModule
             return;
         }
         if ($func == 'oauth') {
-            $this->OAuthStep2($_GET);
-            if ($this->GetStatus() == IS_ACTIVE) {
+            if ($this->CheckOAuthState((string) ($_GET['state'] ?? '')) == false) {
+                http_response_code(400);
+                echo $this->Translate('Login link is invalid, expired or has already been used - please reload the instance configuration and restart the login');
+                return;
+            }
+            if ($this->OAuthStep2($_GET)) {
+                $this->ClearOAuthState();
+                // offene Instanz-Konfigurationen neu aufbauen, damit der Login-Button den neuen state enthält
+                $this->ReloadForm();
                 echo $this->Translate('Login was successful');
             } else {
                 echo $this->Translate('Login was not successful');

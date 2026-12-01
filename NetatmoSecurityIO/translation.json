@@ -92,6 +92,7 @@
 
 			"Login was successful": "Login war erfolgreich",
 			"Login was not successful": "Login war nicht erfolgreich",
+			"Login link is invalid, expired or has already been used - please reload the instance configuration and restart the login": "Login-Link ist ungültig, abgelaufen oder wurde bereits benutzt - bitte die Instanz-Konfiguration neu laden und den Login erneut starten",
 
 			"__end__": ""
 		}

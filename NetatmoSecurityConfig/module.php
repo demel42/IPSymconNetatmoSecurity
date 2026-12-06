@@ -90,12 +90,12 @@ class NetatmoSecurityConfig extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
         $data = $this->SendDataToParent(json_encode($SendData));
         $jdata = @json_decode((string) $data, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
         if (is_array($jdata)) {
             $homes = (array) $this->GetArrayElem($jdata, 'config.homes', []);
             foreach ($homes as $home) {
-                $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
+                $this->SendDebug(__FUNCTION__, 'home=' . $this->MaskDebug($home), 0);
                 if (!isset($home['id'])) {
                     continue;
                 }
@@ -174,7 +174,7 @@ class NetatmoSecurityConfig extends IPSModule
                                 ]
                             ];
                             $entries[] = $entry;
-                            $this->SendDebug(__FUNCTION__, 'instanceID=' . $instanceID . ', entry=' . print_r($entry, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'instanceID=' . $instanceID . ', entry=' . $this->MaskDebug($entry), 0);
                         }
                     }
                 }
@@ -222,7 +222,7 @@ class NetatmoSecurityConfig extends IPSModule
                     'product_id' => $product_id,
                 ];
                 $entries[] = $entry;
-                $this->SendDebug(__FUNCTION__, 'lost: instanceID=' . $instID . ', entry=' . print_r($entry, true), 0);
+                $this->SendDebug(__FUNCTION__, 'lost: instanceID=' . $instID . ', entry=' . $this->MaskDebug($entry), 0);
             }
         }
 

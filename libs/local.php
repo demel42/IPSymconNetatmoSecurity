@@ -215,4 +215,14 @@ trait NetatmoSecurityLocalLib
         ];
         $this->CreateVarProfile('NetatmoSecurity.Doorbell', VARIABLETYPE_INTEGER, '', 0, 0, 0, 0, '', $associations, $reInstall);
     }
+
+    private function MaskDebug($data)
+    {
+        $s = $this->MaskSecrets($data, [], ['code', 'key']);
+        if ($this->GetUnmaskSecretsUntil() > 0) {
+            return $s;
+        }
+        // Zugangsschlüssel im Pfad der Kamera-URLs: local_url http://<ip>/<hash>, vpn_url https://…/restricted/<ip>/<hash>/<token>,,
+        return preg_replace(['#(?<=/)[0-9a-f]{32}(?![0-9a-zA-Z])#', '#(?<=/)[A-Za-z0-9_+=-]{16,},,#'], ['***', '***,,'], $s);
+    }
 }

@@ -315,6 +315,8 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckPrerequisites() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
+            $this->MaintainTimer('MotionRelease', 0);
+            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_INVALIDPREREQUISITES);
             return;
         }
@@ -322,6 +324,8 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckUpdate() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
+            $this->MaintainTimer('MotionRelease', 0);
+            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_UPDATEUNCOMPLETED);
             return;
         }
@@ -329,6 +333,8 @@ class NetatmoSecurityCamera extends IPSModule
         if ($this->CheckConfiguration() != false) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
+            $this->MaintainTimer('MotionRelease', 0);
+            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(self::$IS_INVALIDCONFIG);
             return;
         }
@@ -394,6 +400,8 @@ class NetatmoSecurityCamera extends IPSModule
         if ($module_disable) {
             $this->MaintainTimer('CleanupPath', 0);
             $this->MaintainTimer('LoadTimelapse', 0);
+            $this->MaintainTimer('MotionRelease', 0);
+            $this->MaintainTimer('DoorbellRelease', 0);
             $this->MaintainStatus(IS_INACTIVE);
             return;
         }
@@ -493,7 +501,7 @@ class NetatmoSecurityCamera extends IPSModule
         $data = $this->SendDataToParent(json_encode($SendData));
         $jdata = @json_decode((string) $data, true);
 
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
         $guid = '{7FAAE2B1-D5E8-4E51-9161-85F82EEE79DC}';
         $instIDs = (array) IPS_GetInstanceListByModuleID($guid);
@@ -503,7 +511,7 @@ class NetatmoSecurityCamera extends IPSModule
             $product_id = $this->ReadPropertyString('product_id');
             $homes = (array) $this->GetArrayElem($jdata, 'config.homes', []);
             foreach ($homes as $home) {
-                $this->SendDebug(__FUNCTION__, 'home=' . print_r($home, true), 0);
+                $this->SendDebug(__FUNCTION__, 'home=' . $this->MaskDebug($home), 0);
                 if (!isset($home['id'])) {
                     continue;
                 }
@@ -513,7 +521,7 @@ class NetatmoSecurityCamera extends IPSModule
                     $persons = $home['persons'];
                     if (is_array($persons)) {
                         foreach ($persons as $person) {
-                            $this->SendDebug(__FUNCTION__, 'person=' . print_r($person, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'person=' . $this->MaskDebug($person), 0);
 
                             $person_id = $person['id'];
                             $pseudo = $this->GetArrayElem($person, 'pseudo', '');
@@ -548,7 +556,7 @@ class NetatmoSecurityCamera extends IPSModule
                                 ]
                             ];
                             $entries[] = $entry;
-                            $this->SendDebug(__FUNCTION__, 'instanceID=' . $instanceID . ', entry=' . print_r($entry, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'instanceID=' . $instanceID . ', entry=' . $this->MaskDebug($entry), 0);
                         }
                     }
                 }
@@ -581,7 +589,7 @@ class NetatmoSecurityCamera extends IPSModule
                 'person_id'  => $person_id,
             ];
             $entries[] = $entry;
-            $this->SendDebug(__FUNCTION__, 'lost: instanceID=' . $instID . ', entry=' . print_r($entry, true), 0);
+            $this->SendDebug(__FUNCTION__, 'lost: instanceID=' . $instID . ', entry=' . $this->MaskDebug($entry), 0);
         }
 
         return $entries;
@@ -981,7 +989,7 @@ class NetatmoSecurityCamera extends IPSModule
             ]
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -995,7 +1003,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $jdata = json_decode($data, true);
-        $this->SendDebug(__FUNCTION__, 'data=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $source = $jdata['Source'];
         $buf = $jdata['Buffer'];
@@ -1023,7 +1031,7 @@ class NetatmoSecurityCamera extends IPSModule
 
         if ($buf != '') {
             $jdata = json_decode($buf, true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+            $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
             switch ($source) {
                 case 'QUERY':
@@ -1034,7 +1042,7 @@ class NetatmoSecurityCamera extends IPSModule
 
                     $module = [];
                     $states_homes = (array) $this->GetArrayElem($jdata, 'states.homes', []);
-                    $this->SendDebug(__FUNCTION__, 'states_homes=' . print_r($states_homes, true), 0);
+                    $this->SendDebug(__FUNCTION__, 'states_homes=' . $this->MaskDebug($states_homes), 0);
                     foreach ($states_homes as $states_home) {
                         // $this->SendDebug(__FUNCTION__, 'states_home=' . print_r($states_home, true), 0);
                         if (isset($states_home['id']) && $states_home['id'] != $home_id) {
@@ -1047,7 +1055,7 @@ class NetatmoSecurityCamera extends IPSModule
                                 continue;
                             }
                             $module = $m;
-                            $this->SendDebug(__FUNCTION__, 'decode module=' . print_r($module, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'decode module=' . $this->MaskDebug($module), 0);
                             break;
                         }
                         if ($module != []) {
@@ -1064,7 +1072,7 @@ class NetatmoSecurityCamera extends IPSModule
                             continue;
                         }
                         $events = (array) $this->GetArrayElem($events_home, 'events', []);
-                        $this->SendDebug(__FUNCTION__, 'decode events=' . print_r($events, true), 0);
+                        $this->SendDebug(__FUNCTION__, 'decode events=' . $this->MaskDebug($events), 0);
                         break;
                     }
 
@@ -1160,7 +1168,7 @@ class NetatmoSecurityCamera extends IPSModule
                     if (is_array($prev_events) == false) {
                         $prev_events = [];
                     }
-                    $this->SendDebug(__FUNCTION__, 'prev_events=' . print_r($prev_events, true), 0);
+                    $this->SendDebug(__FUNCTION__, 'prev_events=' . $this->MaskDebug($prev_events), 0);
 
                     if ($events != '') {
                         $this->SendDebug(__FUNCTION__, 'n_events=' . count($events), 0);
@@ -1171,7 +1179,7 @@ class NetatmoSecurityCamera extends IPSModule
                             if ($product_id != $event['module_id']) {
                                 continue;
                             }
-                            $this->SendDebug(__FUNCTION__, 'decode event=' . print_r($event, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'decode event=' . $this->MaskDebug($event), 0);
 
                             $event_id = $this->GetArrayElem($event, 'id', '');
 
@@ -1281,7 +1289,7 @@ class NetatmoSecurityCamera extends IPSModule
                             $subevents = $this->GetArrayElem($event, 'subevents', '');
                             if ($subevents != '') {
                                 foreach ($subevents as $subevent) {
-                                    $this->SendDebug(__FUNCTION__, 'decode subevent=' . print_r($subevent, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode subevent=' . $this->MaskDebug($subevent), 0);
                                     $subevent_id = $this->GetArrayElem($subevent, 'id', '');
                                     $type = $this->GetArrayElem($subevent, 'type', '');
                                     $ts = $this->GetArrayElem($subevent, 'time', 0);
@@ -1474,7 +1482,7 @@ class NetatmoSecurityCamera extends IPSModule
                             $persons = $this->GetArrayElem($home, 'persons', '');
                             if ($persons != '') {
                                 foreach ($persons as $person) {
-                                    $this->SendDebug(__FUNCTION__, 'decode person=' . print_r($person, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode person=' . $this->MaskDebug($person), 0);
                                     $person_id = $this->GetArrayElem($person, 'id', '');
                                     $person_url = $this->GetArrayElem($person, 'url', '');
                                     if ($person_url != false) {
@@ -1510,7 +1518,7 @@ class NetatmoSecurityCamera extends IPSModule
 
                     $camera_id = $this->GetArrayElem($notification, 'camera_id', '');
                     if ($camera_id == '' || $product_id == $camera_id) {
-                        $this->SendDebug(__FUNCTION__, 'decode notification=' . print_r($notification, true), 0);
+                        $this->SendDebug(__FUNCTION__, 'decode notification=' . $this->MaskDebug($notification), 0);
 
                         $push_type = $this->GetArrayElem($notification, 'push_type', '');
 
@@ -1602,7 +1610,7 @@ class NetatmoSecurityCamera extends IPSModule
                                     $cur_notification['vignette'] = $vignette;
                                 }
 
-                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . print_r($cur_notification, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . $this->MaskDebug($cur_notification), 0);
 
                                 $cur_notifications[] = $cur_notification;
                                 $new_notifications[] = $cur_notification;
@@ -1692,7 +1700,7 @@ class NetatmoSecurityCamera extends IPSModule
                                     $cur_persons = [];
                                     $persons = $notification['persons'];
                                     foreach ($persons as $person) {
-                                        $this->SendDebug(__FUNCTION__, 'decode person=' . print_r($person, true), 0);
+                                        $this->SendDebug(__FUNCTION__, 'decode person=' . $this->MaskDebug($person), 0);
 
                                         $person_id = $this->GetArrayElem($person, 'id', '');
                                         $cur_person = [
@@ -1724,7 +1732,7 @@ class NetatmoSecurityCamera extends IPSModule
                                     }
                                 }
 
-                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . print_r($cur_notification, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . $this->MaskDebug($cur_notification), 0);
 
                                 $cur_notifications[] = $cur_notification;
                                 $new_notifications[] = $cur_notification;
@@ -1761,7 +1769,7 @@ class NetatmoSecurityCamera extends IPSModule
                                     $cur_notification['snapshot'] = $snapshot;
                                 }
 
-                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ' => ' . print_r($cur_notification, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ' => ' . $this->MaskDebug($cur_notification), 0);
 
                                 $cur_notifications[] = $cur_notification;
                                 $new_notifications[] = $cur_notification;
@@ -1897,7 +1905,7 @@ class NetatmoSecurityCamera extends IPSModule
                                     'message'      => $message,
                                 ];
 
-                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . print_r($cur_notification, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . $this->MaskDebug($cur_notification), 0);
 
                                 $cur_notifications[] = $cur_notification;
                                 $new_notifications[] = $cur_notification;
@@ -2170,7 +2178,7 @@ class NetatmoSecurityCamera extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGet', 'Url' => $url];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         if ($jdata == false) {
@@ -2215,7 +2223,7 @@ class NetatmoSecurityCamera extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlGet', 'Url' => $url];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         if ($jdata == false) {
@@ -2224,7 +2232,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
         if ($this->GetArrayElem($jdata, 'status', '') == 'ok') {
             $jdata = @json_decode((string) $this->GetArrayElem($jdata, 'data', ''), true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+            $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
             $intensity = $this->GetArrayElem($jdata, 'intensity', '');
             if ($intensity != '') {
@@ -2348,7 +2356,7 @@ class NetatmoSecurityCamera extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         $status = $jdata['status'] ?? 'error';
@@ -2405,7 +2413,7 @@ class NetatmoSecurityCamera extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         $status = $jdata['status'] ?? 'error';
@@ -2439,7 +2447,7 @@ class NetatmoSecurityCamera extends IPSModule
     private function determineVpnUrl()
     {
         $vpn_url = $this->GetBuffer('vpn_url');
-        $this->SendDebug(__FUNCTION__, 'vpn_url=' . $vpn_url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('vpn_url=' . $vpn_url), 0);
         return $vpn_url;
     }
 
@@ -2467,7 +2475,7 @@ class NetatmoSecurityCamera extends IPSModule
                     $this->SetValue('InLocalNetwork', true);
                 }
             }
-            $this->SendDebug(__FUNCTION__, 'is_local=' . $is_local . ', local_url=' . $local_url, 0);
+            $this->SendDebug(__FUNCTION__, $this->MaskDebug('is_local=' . $is_local . ', local_url=' . $local_url), 0);
             return $local_url;
         }
 
@@ -2523,7 +2531,7 @@ class NetatmoSecurityCamera extends IPSModule
         } else {
             $s .= ', no vpn response';
         }
-        $this->SendDebug(__FUNCTION__, $s, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug($s), 0);
 
         $this->SetBuffer('local_url', $local_url);
 
@@ -2531,7 +2539,7 @@ class NetatmoSecurityCamera extends IPSModule
             $this->SetValue('InLocalNetwork', $local_url != '');
         }
 
-        $this->SendDebug(__FUNCTION__, 'is_local=' . $is_local . ', local_url=' . $local_url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('is_local=' . $is_local . ', local_url=' . $local_url), 0);
         return $local_url;
     }
 
@@ -2547,14 +2555,14 @@ class NetatmoSecurityCamera extends IPSModule
     public function GetVpnUrl()
     {
         $url = $this->determineVpnUrl();
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
     public function GetLocalUrl()
     {
         $url = $this->determineLocalUrl();
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2583,7 +2591,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $url .= '/live/files/' . $resolution . '/index.m3u8';
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2605,7 +2613,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $url .= '/live/snapshot_720.jpg';
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2631,7 +2639,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $url .= '/vod/' . $video_id . '/files/' . $resolution . '/index.m3u8';
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2645,7 +2653,7 @@ class NetatmoSecurityCamera extends IPSModule
             ];
             $url = $this->build_url('https://' . self::$api_server . '/api/getcamerapicture', $params);
         }
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2664,7 +2672,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $url .= '/' . $filename;
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -2912,7 +2920,7 @@ class NetatmoSecurityCamera extends IPSModule
                 break;
             }
         }
-        $this->SendDebug(__FUNCTION__, 'id=' . $id . ', notification=' . print_r($notification, true), 0);
+        $this->SendDebug(__FUNCTION__, 'id=' . $id . ', notification=' . $this->MaskDebug($notification), 0);
         return $notification;
     }
 
@@ -2935,7 +2943,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'notification_id=' . $notification_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('notification_id=' . $notification_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -2958,7 +2966,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'notification_id=' . $notification_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('notification_id=' . $notification_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -2976,7 +2984,7 @@ class NetatmoSecurityCamera extends IPSModule
                 break;
             }
         }
-        $this->SendDebug(__FUNCTION__, 'event_id=' . $event_id . ', event=' . print_r($event, true), 0);
+        $this->SendDebug(__FUNCTION__, 'event_id=' . $event_id . ', event=' . $this->MaskDebug($event), 0);
         return $event;
     }
 
@@ -3002,7 +3010,7 @@ class NetatmoSecurityCamera extends IPSModule
                 break;
             }
         }
-        $this->SendDebug(__FUNCTION__, 'subevent_id=' . $subevent_id . ', subevent=' . print_r($subevent, true), 0);
+        $this->SendDebug(__FUNCTION__, 'subevent_id=' . $subevent_id . ', subevent=' . $this->MaskDebug($subevent), 0);
         return $subevent;
     }
 
@@ -3049,7 +3057,7 @@ class NetatmoSecurityCamera extends IPSModule
                 }
             }
         }
-        $this->SendDebug(__FUNCTION__, 'event_id=' . $event_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('event_id=' . $event_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3072,7 +3080,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'event_id=' . $event_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('event_id=' . $event_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3095,7 +3103,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'event_id=' . $event_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('event_id=' . $event_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3118,7 +3126,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'subevent_id=' . $subevent_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('subevent_id=' . $subevent_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3126,7 +3134,7 @@ class NetatmoSecurityCamera extends IPSModule
     {
         $url = false;
         $subevent = $this->SearchSubEvent($subevent_id);
-        $this->SendDebug(__FUNCTION__, 'subevent=' . print_r($subevent, true), 0);
+        $this->SendDebug(__FUNCTION__, 'subevent=' . $this->MaskDebug($subevent), 0);
         if ($subevent != false) {
             if (isset($subevent['vignette'])) {
                 $vignette = $subevent['vignette'];
@@ -3142,7 +3150,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
 
-        $this->SendDebug(__FUNCTION__, 'subevent_id=' . $subevent_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('subevent_id=' . $subevent_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3158,7 +3166,7 @@ class NetatmoSecurityCamera extends IPSModule
             $hook = $this->ReadPropertyString('hook');
             $url = $this->build_url($this->GetServerUrl() . $hook . '/person', $params);
         }
-        $this->SendDebug(__FUNCTION__, 'person_id=' . $person_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('person_id=' . $person_id . ', url=' . $url), 0);
         return $url;
     }
 
@@ -3174,18 +3182,27 @@ class NetatmoSecurityCamera extends IPSModule
             $hook = $this->ReadPropertyString('hook');
             $url = $this->build_url($this->GetServerUrl() . $hook . '/face', $params);
         }
-        $this->SendDebug(__FUNCTION__, 'face_id=' . $face_id . ', url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('face_id=' . $face_id . ', url=' . $url), 0);
         return $url;
     }
 
     private function ipInCIDR($ip, $cidr)
     {
-        list($net, $mask) = explode('/', $cidr);
-        $ip_net = ip2long($net);
-        if (preg_match('/[0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}/', $mask)) {
+        if ($ip == false || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            return false;
+        }
+        $parts = explode('/', trim((string) $cidr), 2);
+        $ip_net = ip2long($parts[0]);
+        if ($ip_net === false) {
+            return false;
+        }
+        $mask = $parts[1] ?? '32';
+        if (filter_var($mask, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
             $ip_mask = ip2long($mask);
+        } elseif (preg_match('/^[0-9]{1,2}$/', $mask) === 1 && (int) $mask <= 32) {
+            $ip_mask = (int) $mask == 0 ? 0 : ~((1 << (32 - (int) $mask)) - 1);
         } else {
-            $ip_mask = ~((1 << (32 - $mask)) - 1);
+            return false;
         }
         $ip_ip = ip2long($ip);
         return ($ip_ip & $ip_mask) == ($ip_net & $ip_mask);
@@ -3193,7 +3210,7 @@ class NetatmoSecurityCamera extends IPSModule
 
     private function determineIp($host)
     {
-        if (preg_match('/[0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}.[0-9]{1,3}/', $host)) {
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
             $ip = $host;
         } else {
             $ip = gethostbyname($host);
@@ -3246,8 +3263,8 @@ class NetatmoSecurityCamera extends IPSModule
 
     protected function ProcessHookData()
     {
-        $this->SendDebug(__FUNCTION__, '_SERVER=' . print_r($_SERVER, true), 0);
-        $this->SendDebug(__FUNCTION__, '_GET=' . print_r($_GET, true), 0);
+        $this->SendDebug(__FUNCTION__, '_SERVER=' . $this->MaskDebug($_SERVER), 0);
+        $this->SendDebug(__FUNCTION__, '_GET=' . $this->MaskDebug($_GET), 0);
 
         $root = realpath(__DIR__);
         $uri = $_SERVER['REQUEST_URI'];
@@ -3281,7 +3298,8 @@ class NetatmoSecurityCamera extends IPSModule
         $localCIDRs = $this->ReadPropertyString('localCIDRs');
 
         if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && $_SERVER['HTTP_X_FORWARDED_FOR'] != '') {
-            $ip = $this->determineIp($_SERVER['HTTP_X_FORWARDED_FOR']);
+            // ggfs. Liste (Client, Proxy, ...) => erster Eintrag ist der Client
+            $ip = $this->determineIp(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]));
             $s = 'HTTP_X_FORWARDED_FOR=' . $_SERVER['HTTP_X_FORWARDED_FOR'];
         } elseif (isset($_SERVER['REMOTE_ADDR']) && $_SERVER['REMOTE_ADDR'] != '') {
             $ip = $this->determineIp($_SERVER['REMOTE_ADDR']);
@@ -3307,7 +3325,7 @@ class NetatmoSecurityCamera extends IPSModule
             if (!$preferLocal && $externalIP != '') {
                 $external_ip = $this->determineIp($externalIP);
                 if ($external_ip != false) {
-                    $preferLocal = $ip == $external_ip;
+                    $preferLocal = $ip === $external_ip;
                 }
             }
             $this->SendDebug(__FUNCTION__, 'ip=' . $ip . ', preferLocal=' . $this->bool2str($preferLocal), 0);
@@ -3315,6 +3333,18 @@ class NetatmoSecurityCamera extends IPSModule
             $this->SendDebug(__FUNCTION__, 'HTTP_HOST=' . $_SERVER['HTTP_HOST'], 0);
             $preferLocal = !preg_match('/\.ipmagic.de$/', $_SERVER['HTTP_HOST']);
             $this->SendDebug(__FUNCTION__, 'preferLocal=' . $this->bool2str($preferLocal), 0);
+        }
+
+        // eine per https aufgerufene Seite (z. B. über IP-Symcon Connect) darf die lokale http-URL der Kamera nicht nachladen (Mixed Content) => VPN-URL
+        if ($preferLocal) {
+            $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+            $https = strtolower((string) ($_SERVER['HTTPS'] ?? '')) == 'on'
+                || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) == 'https'
+                || preg_match('/\.ipmagic\.de(:\d+)?$/', $host) === 1;
+            if ($https) {
+                $preferLocal = false;
+                $this->SendDebug(__FUNCTION__, 'request via https (host=' . $host . ') => preferLocal=false', 0);
+            }
         }
 
         $webhook_script = $this->ReadPropertyInteger('webhook_script');
@@ -3489,7 +3519,7 @@ class NetatmoSecurityCamera extends IPSModule
                     die($err);
                 }
                 $this->SendDebug(__FUNCTION__, 'webhook_script=' . IPS_GetName($webhook_script), 0);
-                $this->SendDebug(__FUNCTION__, 'opts=' . print_r($opts, true), 0);
+                $this->SendDebug(__FUNCTION__, 'opts=' . $this->MaskDebug($opts), 0);
                 $html = IPS_RunScriptWaitEx($webhook_script, $opts);
                 break;
             case 'person':
@@ -3517,6 +3547,12 @@ class NetatmoSecurityCamera extends IPSModule
                     $url = $this->GetFaceUrl($face_id, $preferLocal);
                     $path = $this->GetImageCachePath('face-' . $face_id);
                 }
+                if (isset($_GET['person_id']) == false && isset($_GET['face_id']) == false) {
+                    $err = 'person_id or face_id missing';
+                    $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ' => ' . $err, 0);
+                    http_response_code(404);
+                    die($err);
+                }
                 if (isset($_GET['content'])) {
                     if (file_exists($path)) {
                         header('Content-Type: image/jpeg');
@@ -3533,7 +3569,7 @@ class NetatmoSecurityCamera extends IPSModule
             case 'snapshot':
             case 'vignette':
             case 'timelaps':
-                $this->SendDebug(__FUNCTION__, 'url=' . $url . ', alternate_url=' . $alternate_url, 0);
+                $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url . ', alternate_url=' . $alternate_url), 0);
                 switch ($mode) {
                     case 'url':
                         $html = $url;
@@ -3549,25 +3585,25 @@ class NetatmoSecurityCamera extends IPSModule
                             $opts['alternate_url'] = $alternate_url;
                         }
                         $this->SendDebug(__FUNCTION__, 'webhook_script=' . IPS_GetName($webhook_script), 0);
-                        $this->SendDebug(__FUNCTION__, 'opts=' . print_r($opts, true), 0);
+                        $this->SendDebug(__FUNCTION__, 'opts=' . $this->MaskDebug($opts), 0);
                         $html = IPS_RunScriptWaitEx($webhook_script, $opts);
                         break;
                     case 'html':
                         if ($url == false) {
                             $err = 'result-mode "html" without valid url';
-                            $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ', mode=' . $mode . ', url=' . $url . ' => ' . $err, 0);
+                            $this->SendDebug(__FUNCTION__, $this->MaskDebug('fatal: command=' . $command . ', mode=' . $mode . ', url=' . $url . ' => ' . $err), 0);
                             http_response_code(404);
                             die($err);
                         }
                         $html = $this->buildHtml($url);
                         break;
                     default:
-                        'unknown result-mode "' . $mode . '"';
+                        $err = 'unknown result-mode "' . $mode . '"';
                         $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ', mode=' . $mode . ' => ' . $err, 0);
-                        http_response_code(404);
+                        http_response_code(400);
                         die($err);
                 }
-                $this->SendDebug(__FUNCTION__, 'html=' . $html, 0);
+                $this->SendDebug(__FUNCTION__, $this->MaskDebug('html=' . $html), 0);
                 echo $html;
                 break;
             case 'script':
@@ -3621,7 +3657,7 @@ class NetatmoSecurityCamera extends IPSModule
         }
 
         $url .= '/command/dl/timelapse';
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
 
         $path = $this->GetUserDir(true) . $path;
         if (substr($path, -1) != DIRECTORY_SEPARATOR) {
@@ -3678,7 +3714,12 @@ class NetatmoSecurityCamera extends IPSModule
             return false;
         }
 
-        if ($cerrno || $httpcode != 200) {
+        clearstatcache(true, $tmpfile);
+        $tmpsize = @filesize($tmpfile);
+        if ($cerrno || $httpcode != 200 || $tmpsize == false) {
+            if ($cerrno == 0 && $httpcode == 200) {
+                $this->SendDebug(__FUNCTION__, 'got empty file => discarded', 0);
+            }
             if (unlink($tmpfile) == false) {
                 $this->SendDebug(__FUNCTION__, 'unable to delete file "' . $tmpfile . '"', 0);
             }
@@ -3767,7 +3808,7 @@ class NetatmoSecurityCamera extends IPSModule
                 }
             }
         }
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 
@@ -4351,14 +4392,14 @@ class NetatmoSecurityCamera extends IPSModule
             if (file_exists($fname) == false || $force) {
                 $fp = false;
                 if ($is_ok) {
-                    $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+                    $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
                     $time_start = microtime(true);
                     $ctx = stream_context_create(['http' => ['timeout' => self::$image_fetch_timeout]]);
                     $data = @file_get_contents($url, false, $ctx);
                     $duration = round(microtime(true) - $time_start, 2);
                     $httpcode = 0;
                     if ($data == false) {
-                        $this->SendDebug(__FUNCTION__, 'unable to fetch url ' . $url, 0);
+                        $this->SendDebug(__FUNCTION__, $this->MaskDebug('unable to fetch url ' . $url), 0);
                         $is_ok = false;
                     } else {
                         if (IPS_GetKernelVersion() >= 8.5) {
@@ -4627,7 +4668,7 @@ class NetatmoSecurityCamera extends IPSModule
             }
         }
         if (count($missing4cache_ids) > 0) {
-            $this->SendDebug(__FUNCTION__, 'missing files for cache_ids=' . print_r($missing4cache_ids, true), 0);
+            $this->SendDebug(__FUNCTION__, 'missing files for cache_ids=' . $this->MaskDebug($missing4cache_ids), 0);
         }
 
         $duration = round(microtime(true) - $time_start, 2);

@@ -197,6 +197,7 @@ class NetatmoSecurityDetector extends IPSModule
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
+            $this->MaintainTimer('MuteRelease', 0);
             $this->MaintainStatus(IS_INACTIVE);
             return;
         }
@@ -384,7 +385,7 @@ class NetatmoSecurityDetector extends IPSModule
         ];
          */
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -398,7 +399,7 @@ class NetatmoSecurityDetector extends IPSModule
         }
 
         $jdata = json_decode($data, true);
-        $this->SendDebug(__FUNCTION__, 'data=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $source = $jdata['Source'];
         $buf = $jdata['Buffer'];
@@ -427,7 +428,7 @@ class NetatmoSecurityDetector extends IPSModule
 
         if ($buf != '') {
             $jdata = json_decode($buf, true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+            $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
             switch ($source) {
                 case 'QUERY':
@@ -448,7 +449,7 @@ class NetatmoSecurityDetector extends IPSModule
                                     if ($product_id != $module['id']) {
                                         continue;
                                     }
-                                    $this->SendDebug(__FUNCTION__, 'decode module=' . print_r($module, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode module=' . $this->MaskDebug($module), 0);
 
                                     if ($with_wifi_strength) {
                                         $wifi_strength = $this->map_wifi_strength($this->GetArrayElem($module, 'wifi_strength', ''));
@@ -466,7 +467,7 @@ class NetatmoSecurityDetector extends IPSModule
                             $new_events = [];
                             $s = $this->GetMediaContent('Events');
                             $prev_events = json_decode((string) $s, true);
-                            $this->SendDebug(__FUNCTION__, 'prev_events=' . print_r($prev_events, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'prev_events=' . $this->MaskDebug($prev_events), 0);
                             $events = '';
                             foreach ($events_homes as $events_home) {
                                 if (isset($events_home['id']) && isset($home['id']) && $events_home['id'] != $home['id']) {
@@ -475,16 +476,16 @@ class NetatmoSecurityDetector extends IPSModule
                                 $events = $this->GetArrayElem($events_home, 'events', '');
                                 break;
                             }
-                            $this->SendDebug(__FUNCTION__, 'events=' . print_r($events, true), 0);
+                            $this->SendDebug(__FUNCTION__, 'events=' . $this->MaskDebug($events), 0);
                             if ($events != '') {
                                 $this->SendDebug(__FUNCTION__, 'n_events=' . count($events), 0);
                                 $vars = [];
                                 foreach ($events as $event) {
-                                    $this->SendDebug(__FUNCTION__, 'event=' . print_r($event, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'event=' . $this->MaskDebug($event), 0);
                                     if ($product_id != ($event['module_id'] ?? '')) {
                                         continue;
                                     }
-                                    $this->SendDebug(__FUNCTION__, 'decode event=' . print_r($event, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode event=' . $this->MaskDebug($event), 0);
 
                                     $event_id = $this->GetArrayElem($event, 'id', '');
 
@@ -618,7 +619,7 @@ class NetatmoSecurityDetector extends IPSModule
                                         $new_event['event_type'] = $type;
                                     }
 
-                                    $this->SendDebug(__FUNCTION__, 'new_event=' . print_r($new_event, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'new_event=' . $this->MaskDebug($new_event), 0);
                                     $cur_events[] = $new_event;
 
                                     $fnd = false;
@@ -632,12 +633,12 @@ class NetatmoSecurityDetector extends IPSModule
                                     }
                                     if ($fnd == false) {
                                         $new_events[] = $new_event;
-                                        $this->SendDebug(__FUNCTION__, 'new_events=' . print_r($new_events, true), 0);
+                                        $this->SendDebug(__FUNCTION__, 'new_events=' . $this->MaskDebug($new_events), 0);
                                     }
                                 }
-                                $this->SendDebug(__FUNCTION__, 'vars=' . print_r($vars, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'vars=' . $this->MaskDebug($vars), 0);
                                 foreach ($vars as $ident => $v) {
-                                    $this->SendDebug(__FUNCTION__, 'ident=' . $ident . ', var=' . print_r($v, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'ident=' . $ident . ', var=' . $this->MaskDebug($v), 0);
                                     $tstamp = $v['tstamp'];
                                     $value = $v['value'];
                                     @$varID = $this->GetIDForIdent($ident);
@@ -756,7 +757,7 @@ class NetatmoSecurityDetector extends IPSModule
 
                     $device_id = $this->GetArrayElem($notification, 'device_id', '');
                     if ($device_id == '' || $product_id == $device_id) {
-                        $this->SendDebug(__FUNCTION__, 'decode notification=' . print_r($notification, true), 0);
+                        $this->SendDebug(__FUNCTION__, 'decode notification=' . $this->MaskDebug($notification), 0);
 
                         $push_type = $this->GetArrayElem($notification, 'push_type', '');
 
@@ -885,7 +886,7 @@ class NetatmoSecurityDetector extends IPSModule
                                     'message'      => $message,
                                 ];
 
-                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . print_r($cur_notification, true), 0);
+                                $this->SendDebug(__FUNCTION__, 'push_type=' . $push_type . ', event_type=' . $event_type . ', sub_type=' . $sub_type . ' => ' . $this->MaskDebug($cur_notification), 0);
 
                                 $cur_notifications[] = $cur_notification;
                                 $new_notifications[] = $cur_notification;
@@ -991,7 +992,7 @@ class NetatmoSecurityDetector extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         $status = $jdata['status'] ?? 'error';

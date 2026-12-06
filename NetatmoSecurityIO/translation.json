@@ -81,6 +81,11 @@
 			"Update data": "Aktualisiere Daten",
 			"Register Webhook": "Webhook registrieren",
 			"Drop Webhook": "Webhook löschen",
+			"Show registered webhooks": "Registrierte Webhooks anzeigen",
+			"no access token": "kein Access-Token",
+			"query failed": "Abfrage fehlgeschlagen",
+			"registered webhooks": "registrierte Webhooks",
+			"last received data": "zuletzt empfangene Daten",
 			"Clear token": "Token löschen",
 
 			"Set refresh token": "Refresh-Token setzen",

@@ -1,5 +1,23 @@
 # Versions-Historie
 
+- 1.55 @ 06.12.2026 12:45
+  - Neu: I/O: Schaltfläche „Registrierte Webhooks anzeigen“ (bei Netatmo registrierte WebHooks und die zuletzt empfangenen Daten)
+  - Neu: Client-Secret, Token, Codes sowie die Zugangsschlüssel in den Kamera-URLs (vpn_url/local_url) und die Schlüssel der Bilder werden im Debug maskiert; Schalter „Geheimnisse im Debug anzeigen“ unter „Information“ (I/O, Kamera, Rauchmelder, Person)
+  - Fix: Kamera: wird der WebHook per https aufgerufen (z. B. über IP-Symcon Connect), werden Videos/Bilder immer über die VPN-URL von Netatmo geliefert – die lokale http-URL der Kamera blockiert der Browser in einer https-Seite (Videos aus der Zeitleiste wurden nicht angezeigt)
+  - Fix: ist der Refresh-Token ungültig (abgelaufen bzw. widerrufen), wird die Instanz auf „nicht angemeldet“ gesetzt statt den Abruf endlos zu wiederholen; Meldung im Log
+  - Fix: keine Warnung im Log mehr, wenn der Login-Callback doppelt kommt (Code bereits eingelöst)
+  - Fix: Mindestversion im README auf 6.2 korrigiert (wie in library.json)
+  - Fix: Kamera: Erkennung des lokalen Netzes robuster (ungültige oder nicht auflösbare Adressen gelten nicht als lokal, Liste in X-Forwarded-For)
+  - Fix: Kamera/Rauchmelder: Rücksetz-Timer (Bewegung, Klingel, Stummschaltung) werden bei deaktivierter Instanz gestoppt
+  - Fix: Kamera: leerer Zeitraffer-Download wird verworfen
+  - Fix: Kamera-WebHook: Abweisung ungültiger Aufrufe (`/person` ohne ID, unbekannter `result`-Modus)
+  - Fix: I/O: Antworten der Webhook-API werden abgesichert ausgewertet
+  - interne Änderungen
+    - HTTP-Fehler enthalten die Fehlerangabe von Netatmo
+  - update submodule CommonStubs
+    - Neu: MaskSecrets() zum Ausblenden von Geheimnissen im Debug
+    - Fix: UnregisterHook(); Tippfehler im Funktionsnamen UnregisterOAuth()
+
 - 1.54.2 @ 01.12.2026 14:23
   - Fix: Login (Developer-Key): der `state` des OAuth-Callbacks wird geprüft (max. 1 h gültig, nach erfolgreichem Login verbraucht; eine offene Instanz-Konfiguration wird danach neu geladen, damit der Login-Button wieder gültig ist); ein erneut geladener alter Callback wird abgewiesen und ändert den Instanz-Status nicht mehr; ein fehlgeschlagener Login ändert den Status nicht, solange noch ein gültiger Access-Token vorhanden ist
   - update submodule CommonStubs

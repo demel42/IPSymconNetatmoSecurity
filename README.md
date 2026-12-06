@@ -1,6 +1,6 @@
 # IPSymconNetatmoSecurity
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -38,7 +38,7 @@ Je nach Produktyp umfasst das Modul folgende Funktionen:
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.0
+ - IP-Symcon ab Version 6.2
  - ein Netatmo Security-Modul (also Kamera oder Rauchmelder)
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
  - IP-Symcon Connect<br>
@@ -388,6 +388,8 @@ Achtung: die maximale Wartezeit in Sekunden berechnet sich wie folgt: ((*Timeout
 | bei Netatmo anmelden         | durch Anmeldung bei Netatmo via IP-Symcon Connect |
 | Aktualisiere Daten           | führt eine sofortige Aktualisierung durch |
 | Webhook registrieren         | registriert den WebHook erneut bei Netatmo |
+| Webhook löschen              | löscht den WebHook bei Netatmo |
+| Registrierte Webhooks anzeigen | zeigt die bei Netatmo registrierten WebHooks und die zuletzt empfangenen Daten |
 
 ### NetatmoSecurityConfig
 
@@ -457,7 +459,8 @@ Das ist an sich unproblatisch, aber die Standard-Sicherung von IPS sichert das W
 - Warum gibt es die Möglichkeit die per FTP übertragenen Videos einzubinden? Der Zugriff ist schneller und die Darstellung besser, da die Daten nicht von der SD-Karte der Kamera geholt werden müssen.
 
 - Erklärung zu _CIDR_: das ist die Angabe der Adresse und der Maske eines Netzwerks. EIne typische lokalen Netwerk wäre _192.168.178.0/24_ oder _192.168.178.0/255.255.255.0_. Siehe auch https://de.m.wikipedia.org/wiki/Classless_Inter-Domain_Routing.<br>
-Die Angabe der externen IP und der lokalen CIDR's dienen zur Ermittlung, ob sich der Client im lokalen Netzwerk befindet und daher auf die lokalen Adresse der Kamera zugreifen kann oder die VPN-URL's von Netatmo verwendet werden muss. Ist nichts angegeben, wird angenommen, das ein Aufruf über die _http.://xxx.ipmagic.de_ immer von extern kommt.
+Die Angabe der externen IP und der lokalen CIDR's dienen zur Ermittlung, ob sich der Client im lokalen Netzwerk befindet und daher auf die lokalen Adresse der Kamera zugreifen kann oder die VPN-URL's von Netatmo verwendet werden muss. Ist nichts angegeben, wird angenommen, das ein Aufruf über die _http.://xxx.ipmagic.de_ immer von extern kommt.<br>
+Wird die Seite per https aufgerufen (z. B. über _https://xxx.ipmagic.de_), wird immer die VPN-URL verwendet, weil der Browser die lokale http-Adresse der Kamera in einer https-Seite nicht nachlädt.
 
 - Script bei Benachrichtigungen: das Script wird aufgerufen, wenn eine Benachrichtigung eingetroffen ist und verarbeitet wurde.<br>
 Es dient dazu, bei einer Benachrichtigung direkt eine Meldung, z.B. ein _WFC_SendNotification()_ aufzurufen.

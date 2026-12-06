@@ -230,7 +230,7 @@ class NetatmoSecurityPerson extends IPSModule
             ]
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -244,7 +244,7 @@ class NetatmoSecurityPerson extends IPSModule
         }
 
         $jdata = json_decode($data, true);
-        $this->SendDebug(__FUNCTION__, 'data=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $source = $jdata['Source'];
         $buf = $jdata['Buffer'];
@@ -256,7 +256,7 @@ class NetatmoSecurityPerson extends IPSModule
 
         if ($buf != '') {
             $jdata = json_decode($buf, true);
-            $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+            $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
             switch ($source) {
                 case 'QUERY':
@@ -272,7 +272,7 @@ class NetatmoSecurityPerson extends IPSModule
                                     if ($person_id != $person['id']) {
                                         continue;
                                     }
-                                    $this->SendDebug(__FUNCTION__, 'decode person=' . print_r($person, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode person=' . $this->MaskDebug($person), 0);
 
                                     $last_seen = $this->GetArrayElem($person, 'last_seen', 0);
                                     $this->SetValue('LastSeen', $last_seen);
@@ -296,11 +296,11 @@ class NetatmoSecurityPerson extends IPSModule
                                     if ($person_id != $person['id']) {
                                         continue;
                                     }
-                                    $this->SendDebug(__FUNCTION__, 'decode person=' . print_r($person, true), 0);
+                                    $this->SendDebug(__FUNCTION__, 'decode person=' . $this->MaskDebug($person), 0);
 
                                     $url = $this->GetArrayElem($person, 'url', '');
                                     $this->WriteAttributeString('face_url', $url);
-                                    $this->SendDebug(__FUNCTION__, 'face_url=' . $url, 0);
+                                    $this->SendDebug(__FUNCTION__, $this->MaskDebug('face_url=' . $url), 0);
 
                                     $ctx = stream_context_create(['http' => ['timeout' => self::$image_fetch_timeout]]);
                                     $data = @file_get_contents($url, false, $ctx);
@@ -390,7 +390,7 @@ class NetatmoSecurityPerson extends IPSModule
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
         $data = $this->SendDataToParent(json_encode($SendData));
 
-        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . print_r($data, true), 0);
+        $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
         $jdata = @json_decode((string) $data, true);
         if ($jdata == false) {
@@ -418,7 +418,7 @@ class NetatmoSecurityPerson extends IPSModule
     public function GetPersonFaceUrl()
     {
         $url = $this->ReadAttributeString('face_url');
-        $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskDebug('url=' . $url), 0);
         return $url;
     }
 

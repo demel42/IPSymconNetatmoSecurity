@@ -1,7 +1,8 @@
 # Versions-Historie
 
-- 1.55.2 @ 07.12.2026 13:17
+- 1.55.2 @ 07.12.2026 13:29
   - Fix: nach einem Neustart konnte die Anmeldung bei Netatmo parallel erneuert werden (Datenabruf und Webhook-Registrierung gleichzeitig); dadurch wurde der zuerst geholte Access-Token ungültig und Abruf bzw. Webhook-Registrierung schlugen mit „http-code 403 (forbidden)“ fehl
+  - Fix: Beispielscript _docs/processUrlChanged.php_ protokolliert die VPN-URL nicht mehr, sondern nur noch die Änderung
   - interne Änderungen
     - Erneuerung des Access-Token per Semaphore abgesichert
     - Webhook wird nach dem Neustart nur noch über den ersten Datenabruf registriert, nicht mehr zusätzlich über eine parallele Aktion

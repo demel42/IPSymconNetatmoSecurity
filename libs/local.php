@@ -11,7 +11,7 @@ trait NetatmoSecurityLocalLib
     public static $IS_HTTPERROR = IS_EBASE + 14;
     public static $IS_INVALIDDATA = IS_EBASE + 15;
     public static $IS_NOPRODUCT = IS_EBASE + 16;
-    public static $IS_PRODUCTMISSІNG = IS_EBASE + 17;
+    public static $IS_PRODUCTMISSING = IS_EBASE + 17;
     public static $IS_NOWEBHOOK = IS_EBASE + 18;
     public static $IS_NOLOGIN = IS_EBASE + 19;
 
@@ -26,7 +26,7 @@ trait NetatmoSecurityLocalLib
         $formStatus[] = ['code' => self::$IS_HTTPERROR, 'icon' => 'error', 'caption' => 'Instance is inactive (http error)'];
         $formStatus[] = ['code' => self::$IS_INVALIDDATA, 'icon' => 'error', 'caption' => 'Instance is inactive (invalid data)'];
         $formStatus[] = ['code' => self::$IS_NOPRODUCT, 'icon' => 'error', 'caption' => 'Instance is inactive (no product)'];
-        $formStatus[] = ['code' => self::$IS_PRODUCTMISSІNG, 'icon' => 'error', 'caption' => 'Instance is inactive (product missing)'];
+        $formStatus[] = ['code' => self::$IS_PRODUCTMISSING, 'icon' => 'error', 'caption' => 'Instance is inactive (product missing)'];
         $formStatus[] = ['code' => self::$IS_NOWEBHOOK, 'icon' => 'error', 'caption' => 'Instance is inactive (webhook not given)'];
         $formStatus[] = ['code' => self::$IS_NOLOGIN, 'icon' => 'error', 'caption' => 'Instance is inactive (not logged in)'];
 

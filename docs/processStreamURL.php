@@ -33,7 +33,7 @@ $SERVER = json_decode($_IPS['_SERVER'], true);
 $GET = json_decode($_IPS['_GET'], true);
 // IPS_LogMessage($scriptName, 'GET=' . print_r($GET, true));
 
-// URL's ausleѕen
+// URL's auslesen
 $url = (string) $_IPS['url'];
 $posterURL = isset($_IPS['alternate_url']) ? $_IPS['alternate_url'] : '';
 

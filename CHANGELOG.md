@@ -1,5 +1,10 @@
 # Versions-Historie
 
+- 1.55.1 @ 07.12.2026 12:47
+  - Fix: Schreibfehler in der Dokumentation
+  - interne Änderungen
+    - Bezeichner mit falschem Zeichen korrigiert
+
 - 1.55 @ 06.12.2026 12:45
   - Neu: I/O: Schaltfläche „Registrierte Webhooks anzeigen“ (bei Netatmo registrierte WebHooks und die zuletzt empfangenen Daten)
   - Neu: Client-Secret, Token, Codes sowie die Zugangsschlüssel in den Kamera-URLs (vpn_url/local_url) und die Schlüssel der Bilder werden im Debug maskiert; Schalter „Geheimnisse im Debug anzeigen“ unter „Information“ (I/O, Kamera, Rauchmelder, Person)

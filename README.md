@@ -235,7 +235,7 @@ liefert den zur Wifi-Signalstärke passende Text.
 
 `NetatmoSecurity_GetTimeline(int $InstanzID, bool $withDeleted)`<br>
 Zusammenfassung aus den Ereignissen und Benachrichtigungen. Es umfasst alle Ereignisse, von den Benachrichtigungen aber nur die, die
-a) bіsher noch nicht zu einem Ereignis wurden
+a) bisher noch nicht zu einem Ereignis wurden
 b) die Benachrichtigungen, die nie zu einem Ereignis werden (z.N. Kameraüberwachung ein/aus).
 Die Liste ist json-kodiert und zeitlich aufsteigend sortiert.
 Der Paranmeter _withDeleted_ sterut, ob Ereignisse, die in der App gelöscht wurden, enthalten sind.
@@ -490,7 +490,7 @@ _[1]_: nur bis IPS-Version 7 vorhanden, danach ist eine Einstellmöglichkeit Bes
 | 4    | Tier erkannt |
 | 5    | Fahrzeug erkannt (nur AUssenkamera) |
 
-Wert wird nach 30 Sekunden auf *keine Bewegung* zurücќ gesetzt
+Wert wird nach 30 Sekunden auf *keine Bewegung* zurück gesetzt
 
 ### NetatmoSecurityPersons
 

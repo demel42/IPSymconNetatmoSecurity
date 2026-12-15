@@ -1,5 +1,14 @@
 # Versions-Historie
 
+- 1.56 @ 15.12.2026 12:45
+  - Neu (NetatmoSecurityCamera, NetatmoSecurityDetector, NetatmoSecurityPerson): Darstellungen statt Variablenprofilen (ab Symcon 9.0), wählbar per Instanz-Eigenschaft; Voreinstellung bei neuen Instanzen Darstellungen, bestehende Instanzen behalten die Variablenprofile; betrifft die Variablen mit eigenen Variablenprofilen und mit Standardprofilen
+  - Fix: Schreibfehler in der Übersetzung „letztes Ereignis“ (Kamera, Melder)
+  - update submodule CommonStubs
+    - Darstellungen statt Variablenprofilen: `CommonMaintainVariable()`, `VarProfile2Presentation()`, `IsNewInstance()` u. a.
+    - Zuordnung der Standardprofile zu Darstellungen (`StandardProfile2Presentation()`)
+    - Farben als Hintergrundfarbe wie im Profil
+    - `ApiCallCollect()`: wechselnde Zahlen im Fehlertext von curl vereinheitlicht
+
 - 1.55.2 @ 07.12.2026 13:29
   - Fix: nach einem Neustart konnte die Anmeldung bei Netatmo parallel erneuert werden (Datenabruf und Webhook-Registrierung gleichzeitig); dadurch wurde der zuerst geholte Access-Token ungültig und Abruf bzw. Webhook-Registrierung schlugen mit „http-code 403 (forbidden)“ fehl
   - Fix: Beispielscript _docs/processUrlChanged.php_ protokolliert die VPN-URL nicht mehr, sondern nur noch die Änderung

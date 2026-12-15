@@ -420,6 +420,7 @@ werden vom Konfigurator beim Anlegen der Instanz gesetzt.
 | Sirene                     | boolean | Nein         | Status/AKtion der Sirene, **nur bei OutdoorCamera** |
 | Stärke des Wifi-Signals    | boolean | Nein         | Ausgabe des Signal in den Abstufungen: _schlecht_, _mittel_, _gut_, _hoch_|
 | Bewegungsmelder            | boolean | Nein         | Variable mit dem Ergebnis des Kamera-Bewegungsmelders |
+| Darstellungen verwenden    | boolean | (s. Text)    | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0), siehe _Variablenprofile_ |
 |                            |         |              | |
 | Webhook                    | string  |              | Webhook, um Daten dieser Kamera abzufragen |
 |  ... IPS IP-Adresse        | string  |              | DynDNS-Name oder IP des IPS-Servers |
@@ -501,6 +502,7 @@ Wert wird nach 30 Sekunden auf *keine Bewegung* zurück gesetzt
 | Personen-ID               | string   |              | ID der Person |
 | Heim-ID                   | string   |              | ID des "Heim" |
 | Pseudonym                 | string   |              | |
+| Darstellungen verwenden   | boolean  | (s. Text)    | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0), siehe _Variablenprofile_ |
 
 ### Variablenprofile
 
@@ -521,6 +523,8 @@ NetatmoSecurity.PowerStatus
 NetatmoSecurity.SDCardStatus,
 NetatmoSecurity.SirenAction,
 NetatmoSecurity.SirenStatus,
+
+Darstellungen statt Variablenprofilen (ab Symcon 9.0): in den Instanzen _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ wählbar mit der Einstellung _Darstellungen statt Variablenprofilen verwenden_ (`use_presentation`). Die Variablen mit eigenen Variablenprofilen (`NetatmoSecurity.*`) erhalten dann eine Darstellung (_Wertanzeige_ mit den Texten und Hintergrundfarben wie im Profil, bei bedienbaren Variablen _Aufzählung_ bzw. _Schieberegler_), ebenso die Variablen mit Standardprofilen (`~UnixTimestamp` als _Datum/Uhrzeit_, `~Alert`/`~Alert.Reversed` als _Wertanzeige_). Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
 
 ### Datenstrukturen
 

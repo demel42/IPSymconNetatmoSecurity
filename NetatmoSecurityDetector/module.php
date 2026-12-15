@@ -43,6 +43,8 @@ class NetatmoSecurityDetector extends IPSModule
         $this->RegisterPropertyBoolean('with_last_notification', false);
         $this->RegisterPropertyBoolean('with_wifi_strength', false);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterPropertyInteger('event_max_age', 14);
         $this->RegisterPropertyInteger('notification_max_age', 2);
 
@@ -151,28 +153,28 @@ class NetatmoSecurityDetector extends IPSModule
 
         $vpos = 1;
 
-        $this->MaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
-        $this->MaintainVariable('LastContact', $this->Translate('Last communication'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact);
-        $this->MaintainVariable('LastSeen', $this->Translate('Last seen'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
-        $this->MaintainVariable('LastEvent', $this->Translate('Last event'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_event);
-        $this->MaintainVariable('LastNotification', $this->Translate('Last notification'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_notification);
+        $this->CommonMaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
+        $this->CommonMaintainVariable('LastContact', $this->Translate('Last communication'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact);
+        $this->CommonMaintainVariable('LastSeen', $this->Translate('Last seen'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+        $this->CommonMaintainVariable('LastEvent', $this->Translate('Last event'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_event);
+        $this->CommonMaintainVariable('LastNotification', $this->Translate('Last notification'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_notification);
 
-        $this->MaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.WifiStrength', $vpos++, $with_wifi_strength);
+        $this->CommonMaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.WifiStrength', $vpos++, $with_wifi_strength);
 
         switch ($product_type) {
             case 'NSD':
-                $this->MaintainVariable('Alarm', $this->Translate('Smoke detected'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
-                $this->MaintainVariable('Muted', $this->Translate('Smoke detector is muted'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
-                $this->MaintainVariable('Tampered', $this->Translate('Smoke detector is tampered'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
-                $this->MaintainVariable('Dusty', $this->Translate('Smoke chamber is dusty'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Alarm', $this->Translate('Smoke detected'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Muted', $this->Translate('Smoke detector is muted'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Tampered', $this->Translate('Smoke detector is tampered'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Dusty', $this->Translate('Smoke chamber is dusty'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
 
                 foreach (['Warning'] as $unused_var) {
                     $this->UnregisterVariable($unused_var);
                 }
                 break;
             case 'NCO':
-                $this->MaintainVariable('Alarm', $this->Translate('CO is critical'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
-                $this->MaintainVariable('Warning', $this->Translate('CO is increased'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Alarm', $this->Translate('CO is critical'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
+                $this->CommonMaintainVariable('Warning', $this->Translate('CO is increased'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, true);
 
                 foreach (['Muted', 'Tampered', 'Dusty'] as $unused_var) {
                     $this->UnregisterVariable($unused_var);
@@ -185,8 +187,8 @@ class NetatmoSecurityDetector extends IPSModule
                 break;
         }
 
-        $this->MaintainVariable('SoundTest', $this->Translate('Sound test'), VARIABLETYPE_BOOLEAN, '~Alert', $vpos++, true);
-        $this->MaintainVariable('WifiStatus', $this->Translate('Wifi status'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
+        $this->CommonMaintainVariable('SoundTest', $this->Translate('Sound test'), VARIABLETYPE_BOOLEAN, '~Alert', $vpos++, true);
+        $this->CommonMaintainVariable('WifiStatus', $this->Translate('Wifi status'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
 
         $vpos = 100;
         $this->MaintainMedia('Events', $this->Translate('Events'), MEDIATYPE_DOCUMENT, '.dat', false, $vpos++, true);
@@ -346,6 +348,8 @@ class NetatmoSecurityDetector extends IPSModule
             'name'    => 'log_no_parent',
             'caption' => 'Generate message when the gateway is inactive',
         ];
+
+        $formElements[] = $this->GetPresentationFormItem();
 
         return $formElements;
     }

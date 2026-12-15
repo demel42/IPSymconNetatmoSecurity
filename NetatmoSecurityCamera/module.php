@@ -50,6 +50,8 @@ class NetatmoSecurityCamera extends IPSModule
         $this->RegisterPropertyBoolean('with_motion_detection', false);
         $this->RegisterPropertyBoolean('with_doorbell_detection', false);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterPropertyString('hook', '');
 
         $this->RegisterPropertyString('ipsIP', '');
@@ -352,22 +354,22 @@ class NetatmoSecurityCamera extends IPSModule
 
         $vpos = 1;
 
-        $this->MaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
-        $this->MaintainVariable('LastContact', $this->Translate('Last communication'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact);
-        $this->MaintainVariable('LastEvent', $this->Translate('Last event'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_event);
-        $this->MaintainVariable('LastNotification', $this->Translate('Last notification'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_notification);
+        $this->CommonMaintainVariable('Status', $this->Translate('State'), VARIABLETYPE_BOOLEAN, '~Alert.Reversed', $vpos++, true);
+        $this->CommonMaintainVariable('LastContact', $this->Translate('Last communication'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_contact);
+        $this->CommonMaintainVariable('LastEvent', $this->Translate('Last event'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_event);
+        $this->CommonMaintainVariable('LastNotification', $this->Translate('Last notification'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, $with_last_notification);
 
-        $this->MaintainVariable('CameraStatus', $this->Translate('Camera state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.CameraStatus', $vpos++, $with_camera_status);
-        $this->MaintainVariable('SDCardStatus', $this->Translate('SD-Card state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SDCardStatus', $vpos++, true);
-        $this->MaintainVariable('PowerStatus', $this->Translate('Power state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.PowerStatus', $vpos++, $with_power);
-        $this->MaintainVariable('LightmodeStatus', $this->Translate('Lightmode state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightModeStatus', $vpos++, $with_light);
+        $this->CommonMaintainVariable('CameraStatus', $this->Translate('Camera state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.CameraStatus', $vpos++, $with_camera_status);
+        $this->CommonMaintainVariable('SDCardStatus', $this->Translate('SD-Card state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SDCardStatus', $vpos++, true);
+        $this->CommonMaintainVariable('PowerStatus', $this->Translate('Power state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.PowerStatus', $vpos++, $with_power);
+        $this->CommonMaintainVariable('LightmodeStatus', $this->Translate('Lightmode state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightModeStatus', $vpos++, $with_light);
 
-        $this->MaintainVariable('CameraAction', $this->Translate('Camera operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.CameraAction', $vpos++, $with_camera_status);
-        $this->MaintainVariable('LightAction', $this->Translate('Light operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightAction', $vpos++, $with_light);
-        $this->MaintainVariable('LightIntensity', $this->Translate('Light intensity'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightIntensity', $vpos++, $with_light);
+        $this->CommonMaintainVariable('CameraAction', $this->Translate('Camera operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.CameraAction', $vpos++, $with_camera_status, true);
+        $this->CommonMaintainVariable('LightAction', $this->Translate('Light operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightAction', $vpos++, $with_light, true);
+        $this->CommonMaintainVariable('LightIntensity', $this->Translate('Light intensity'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.LightIntensity', $vpos++, $with_light, true);
 
-        $this->MaintainVariable('SirenStatus', $this->Translate('Siren state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SirenStatus', $vpos++, $with_siren);
-        $this->MaintainVariable('SirenAction', $this->Translate('Siren operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SirenAction', $vpos++, $with_siren);
+        $this->CommonMaintainVariable('SirenStatus', $this->Translate('Siren state'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SirenStatus', $vpos++, $with_siren);
+        $this->CommonMaintainVariable('SirenAction', $this->Translate('Siren operation'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.SirenAction', $vpos++, $with_siren, true);
 
         if ($with_camera_status) {
             $this->MaintainAction('CameraAction', true);
@@ -380,12 +382,12 @@ class NetatmoSecurityCamera extends IPSModule
             $this->MaintainAction('SirenAction', true);
         }
 
-        $this->MaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.WifiStrength', $vpos++, $with_wifi_strength);
-        $this->MaintainVariable('InLocalNetwork', $this->Translate('Connected to local network'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, $with_local_detection);
+        $this->CommonMaintainVariable('WifiStrength', $this->Translate('Strength of wifi-signal'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.WifiStrength', $vpos++, $with_wifi_strength);
+        $this->CommonMaintainVariable('InLocalNetwork', $this->Translate('Connected to local network'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.YesNo', $vpos++, $with_local_detection);
 
-        $this->MaintainVariable('MotionType', $this->Translate('Motion detected'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.MotionType', $vpos++, $with_motion_detection);
+        $this->CommonMaintainVariable('MotionType', $this->Translate('Motion detected'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.MotionType', $vpos++, $with_motion_detection);
 
-        $this->MaintainVariable('Doorbell', $this->Translate('Call from doorbell'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.Doorbell', $vpos++, $with_doorbell_detection);
+        $this->CommonMaintainVariable('Doorbell', $this->Translate('Call from doorbell'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.Doorbell', $vpos++, $with_doorbell_detection);
 
         $vpos = 100;
         $this->MaintainMedia('Events', $this->Translate('Events'), MEDIATYPE_DOCUMENT, '.dat', false, $vpos++, true);
@@ -923,6 +925,8 @@ class NetatmoSecurityCamera extends IPSModule
             'name'    => 'log_no_parent',
             'caption' => 'Generate message when the gateway is inactive',
         ];
+
+        $formElements[] = $this->GetPresentationFormItem();
 
         return $formElements;
     }

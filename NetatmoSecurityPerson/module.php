@@ -36,6 +36,8 @@ class NetatmoSecurityPerson extends IPSModule
         $this->RegisterPropertyString('home_id', '');
         $this->RegisterPropertyString('pseudo', '');
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('face_url', '');
 
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
@@ -121,9 +123,9 @@ class NetatmoSecurityPerson extends IPSModule
         }
 
         $vpos = 1;
-        $this->MaintainVariable('LastSeen', $this->Translate('Last seen'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
-        $this->MaintainVariable('Presence', $this->Translate('Presence'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.Presence', $vpos++, true);
-        $this->MaintainVariable('PresenceAction', $this->Translate('Change presence'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.PresenceAction', $vpos++, true);
+        $this->CommonMaintainVariable('LastSeen', $this->Translate('Last seen'), VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+        $this->CommonMaintainVariable('Presence', $this->Translate('Presence'), VARIABLETYPE_BOOLEAN, 'NetatmoSecurity.Presence', $vpos++, true);
+        $this->CommonMaintainVariable('PresenceAction', $this->Translate('Change presence'), VARIABLETYPE_INTEGER, 'NetatmoSecurity.PresenceAction', $vpos++, true, true);
 
         $this->MaintainAction('PresenceAction', true);
 
@@ -193,6 +195,8 @@ class NetatmoSecurityPerson extends IPSModule
             'name'    => 'pseudo',
             'caption' => 'Pseudonym'
         ];
+
+        $formElements[] = $this->GetPresentationFormItem();
 
         return $formElements;
     }

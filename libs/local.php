@@ -106,114 +106,307 @@ trait NetatmoSecurityLocalLib
     public static $DOORBELL_TYPE_ACCEPTED = 2;
     public static $DOORBELL_TYPE_MISSED = 3;
 
+    // Definition der eigenen Variablenprofile (für CreateVarProfile() bzw. VarProfile2Presentation())
+    private function ModuleVarProfile(string $ident)
+    {
+        switch ($ident) {
+            case 'NetatmoSecurity.YesNo':
+                $associations = [
+                    ['Wert' => false, 'Name' => $this->Translate('no'), 'Farbe' => -1],
+                    ['Wert' => true, 'Name' => $this->Translate('yes'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_BOOLEAN,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.CameraStatus':
+                $associations = [
+                    ['Wert' => self::$CAMERA_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$CAMERA_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$CAMERA_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
+                    ['Wert' => self::$CAMERA_STATUS_DISCONNECTED, 'Name' => $this->Translate('disconnected'), 'Farbe' => 0xEE0000],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.CameraAction':
+                $associations = [
+                    ['Wert' => self::$CAMERA_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$CAMERA_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.SirenStatus':
+                $associations = [
+                    ['Wert' => self::$SIREN_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$SIREN_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
+                    ['Wert' => self::$SIREN_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => 0xEE0000],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.SirenAction':
+                $associations = [
+                    ['Wert' => self::$SIREN_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
+                    ['Wert' => self::$SIREN_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => 0xEE0000],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.LightModeStatus':
+                $associations = [
+                    ['Wert' => self::$LIGHT_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$LIGHT_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
+                    ['Wert' => self::$LIGHT_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
+                    ['Wert' => self::$LIGHT_STATUS_AUTO, 'Name' => $this->Translate('auto'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.LightAction':
+                $associations = [
+                    ['Wert' => self::$LIGHT_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
+                    ['Wert' => self::$LIGHT_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
+                    ['Wert' => self::$LIGHT_STATUS_AUTO, 'Name' => $this->Translate('auto'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.LightIntensity':
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => ' %',
+                    'min'          => 0,
+                    'max'          => 100,
+                    'stepSize'     => 1,
+                    'digits'       => 0,
+                    'icon'         => '',
+                    'associations' => [],
+                ];
+                break;
+            case 'NetatmoSecurity.SDCardStatus':
+                $associations = [
+                    ['Wert' => self::$SDCARD_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$SDCARD_STATUS_UNUSABLE, 'Name' => $this->Translate('unusable'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$SDCARD_STATUS_READY, 'Name' => $this->Translate('ready'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.PowerStatus':
+                $associations = [
+                    ['Wert' => self::$POWER_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$POWER_STATUS_BAD, 'Name' => $this->Translate('bad'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$POWER_STATUS_GOOD, 'Name' => $this->Translate('good'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.WifiStrength':
+                $associations = [
+                    ['Wert' => self::$WIFI_BAD, 'Name' => $this->Translate('bad'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$WIFI_AVERAGE, 'Name' => $this->Translate('average'), 'Farbe' => 0xFFFF00],
+                    ['Wert' => self::$WIFI_GOOD, 'Name' => $this->Translate('good'), 'Farbe' => 0x32CD32],
+                    ['Wert' => self::$WIFI_HIGH, 'Name' => $this->Translate('high'), 'Farbe' => 0x228B22],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => 'Intensity',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.Presence':
+                $associations = [
+                    ['Wert' => false, 'Name' => $this->Translate('absent'), 'Farbe' => 0xEE0000],
+                    ['Wert' => true, 'Name' => $this->Translate('present'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_BOOLEAN,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.PresenceAction':
+                $associations = [
+                    ['Wert' => self::$PRESENCE_ACTION_AWAY, 'Name' => $this->Translate('away'), 'Farbe' => -1],
+                    ['Wert' => self::$PRESENCE_ACTION_HOME, 'Name' => $this->Translate('home'), 'Farbe' => -1],
+                    ['Wert' => self::$PRESENCE_ACTION_ALLAWAY, 'Name' => $this->Translate('all away'), 'Farbe' => -1],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 1,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.MotionType':
+                $associations = [
+                    ['Wert' => self::$MOTION_TYPE_NONE, 'Name' => $this->Translate('none'), 'Farbe' => -1],
+                    ['Wert' => self::$MOTION_TYPE_MOVEMENT, 'Name' => $this->Translate('movement'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$MOTION_TYPE_HUMAN, 'Name' => $this->Translate('person'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$MOTION_TYPE_PERSON, 'Name' => $this->Translate('known person'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$MOTION_TYPE_ANIMAL, 'Name' => $this->Translate('animal'), 'Farbe' => 0xEE0000],
+                    ['Wert' => self::$MOTION_TYPE_VEHICLE, 'Name' => $this->Translate('vehicle'), 'Farbe' => 0xEE0000],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            case 'NetatmoSecurity.Doorbell':
+                $associations = [
+                    ['Wert' => self::$DOORBELL_TYPE_NONE, 'Name' => $this->Translate('none'), 'Farbe' => -1],
+                    ['Wert' => self::$DOORBELL_TYPE_INCOMING, 'Name' => $this->Translate('incoming'), 'Farbe' => -1],
+                    ['Wert' => self::$DOORBELL_TYPE_ACCEPTED, 'Name' => $this->Translate('accepted'), 'Farbe' => -1],
+                    ['Wert' => self::$DOORBELL_TYPE_MISSED, 'Name' => $this->Translate('missed'), 'Farbe' => 0xEE0000],
+                ];
+                $def = [
+                    'varType'      => VARIABLETYPE_INTEGER,
+                    'suffix'       => '',
+                    'min'          => 0,
+                    'max'          => 0,
+                    'stepSize'     => 0,
+                    'digits'       => 0,
+                    'icon'         => '',
+                    'associations' => $associations,
+                ];
+                break;
+            default:
+                $def = false;
+                break;
+        }
+        return $def;
+    }
+
     private function InstallVarProfiles(bool $reInstall = false)
     {
         if ($reInstall) {
             $this->SendDebug(__FUNCTION__, 'reInstall=' . $this->bool2str($reInstall), 0);
         }
 
-        $associations = [
-            ['Wert' => false, 'Name' => $this->Translate('no'), 'Farbe' => -1],
-            ['Wert' => true, 'Name' => $this->Translate('yes'), 'Farbe' => -1],
+        $idents = [
+            'NetatmoSecurity.YesNo',
+            'NetatmoSecurity.CameraStatus',
+            'NetatmoSecurity.CameraAction',
+            'NetatmoSecurity.SirenStatus',
+            'NetatmoSecurity.SirenAction',
+            'NetatmoSecurity.LightModeStatus',
+            'NetatmoSecurity.LightAction',
+            'NetatmoSecurity.LightIntensity',
+            'NetatmoSecurity.SDCardStatus',
+            'NetatmoSecurity.PowerStatus',
+            'NetatmoSecurity.WifiStrength',
+            'NetatmoSecurity.Presence',
+            'NetatmoSecurity.PresenceAction',
+            'NetatmoSecurity.MotionType',
+            'NetatmoSecurity.Doorbell',
         ];
-        $this->CreateVarProfile('NetatmoSecurity.YesNo', VARIABLETYPE_BOOLEAN, '', 0, 0, 0, 1, '', $associations, $reInstall);
+        foreach ($idents as $ident) {
+            $def = $this->ModuleVarProfile($ident);
+            $this->CreateVarProfile($ident, $def['varType'], $def['suffix'], $def['min'], $def['max'], $def['stepSize'], $def['digits'], $def['icon'], $def['associations'], $reInstall);
+        }
+    }
 
-        $associations = [
-            ['Wert' => self::$CAMERA_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$CAMERA_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$CAMERA_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
-            ['Wert' => self::$CAMERA_STATUS_DISCONNECTED, 'Name' => $this->Translate('disconnected'), 'Farbe' => 0xEE0000],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.CameraStatus', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$CAMERA_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$CAMERA_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.CameraAction', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$SIREN_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$SIREN_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
-            ['Wert' => self::$SIREN_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => 0xEE0000],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.SirenStatus', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$SIREN_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
-            ['Wert' => self::$SIREN_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => 0xEE0000],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.SirenAction', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$LIGHT_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$LIGHT_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
-            ['Wert' => self::$LIGHT_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
-            ['Wert' => self::$LIGHT_STATUS_AUTO, 'Name' => $this->Translate('auto'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.LightModeStatus', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$LIGHT_STATUS_OFF, 'Name' => $this->Translate('off'), 'Farbe' => -1],
-            ['Wert' => self::$LIGHT_STATUS_ON, 'Name' => $this->Translate('on'), 'Farbe' => -1],
-            ['Wert' => self::$LIGHT_STATUS_AUTO, 'Name' => $this->Translate('auto'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.LightAction', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $this->CreateVarProfile('NetatmoSecurity.LightIntensity', VARIABLETYPE_INTEGER, ' %', 0, 100, 1, 0, '', [], $reInstall);
-
-        $associations = [
-            ['Wert' => self::$SDCARD_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$SDCARD_STATUS_UNUSABLE, 'Name' => $this->Translate('unusable'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$SDCARD_STATUS_READY, 'Name' => $this->Translate('ready'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.SDCardStatus', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$POWER_STATUS_UNDEFINED, 'Name' => $this->Translate('unknown'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$POWER_STATUS_BAD, 'Name' => $this->Translate('bad'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$POWER_STATUS_GOOD, 'Name' => $this->Translate('good'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.PowerStatus', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$WIFI_BAD, 'Name' => $this->Translate('bad'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$WIFI_AVERAGE, 'Name' => $this->Translate('average'), 'Farbe' => 0xFFFF00],
-            ['Wert' => self::$WIFI_GOOD, 'Name' => $this->Translate('good'), 'Farbe' => 0x32CD32],
-            ['Wert' => self::$WIFI_HIGH, 'Name' => $this->Translate('high'), 'Farbe' => 0x228B22],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.WifiStrength', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, 'Intensity', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => false, 'Name' => $this->Translate('absent'), 'Farbe' => 0xEE0000],
-            ['Wert' => true, 'Name' => $this->Translate('present'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.Presence', VARIABLETYPE_BOOLEAN, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$PRESENCE_ACTION_AWAY, 'Name' => $this->Translate('away'), 'Farbe' => -1],
-            ['Wert' => self::$PRESENCE_ACTION_HOME, 'Name' => $this->Translate('home'), 'Farbe' => -1],
-            ['Wert' => self::$PRESENCE_ACTION_ALLAWAY, 'Name' => $this->Translate('all away'), 'Farbe' => -1],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.PresenceAction', VARIABLETYPE_INTEGER, '', 0, 0, 0, 1, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$MOTION_TYPE_NONE, 'Name' => $this->Translate('none'), 'Farbe' => -1],
-            ['Wert' => self::$MOTION_TYPE_MOVEMENT, 'Name' => $this->Translate('movement'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$MOTION_TYPE_HUMAN, 'Name' => $this->Translate('person'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$MOTION_TYPE_PERSON, 'Name' => $this->Translate('known person'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$MOTION_TYPE_ANIMAL, 'Name' => $this->Translate('animal'), 'Farbe' => 0xEE0000],
-            ['Wert' => self::$MOTION_TYPE_VEHICLE, 'Name' => $this->Translate('vehicle'), 'Farbe' => 0xEE0000],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.MotionType', VARIABLETYPE_INTEGER, '', 0, 0, 0, 0, '', $associations, $reInstall);
-
-        $associations = [
-            ['Wert' => self::$DOORBELL_TYPE_NONE, 'Name' => $this->Translate('none'), 'Farbe' => -1],
-            ['Wert' => self::$DOORBELL_TYPE_INCOMING, 'Name' => $this->Translate('incoming'), 'Farbe' => -1],
-            ['Wert' => self::$DOORBELL_TYPE_ACCEPTED, 'Name' => $this->Translate('accepted'), 'Farbe' => -1],
-            ['Wert' => self::$DOORBELL_TYPE_MISSED, 'Name' => $this->Translate('missed'), 'Farbe' => 0xEE0000],
-        ];
-        $this->CreateVarProfile('NetatmoSecurity.Doorbell', VARIABLETYPE_INTEGER, '', 0, 0, 0, 0, '', $associations, $reInstall);
+    // Darstellung statt Variablenprofil (aufgerufen von CommonMaintainVariable(), nur wenn Darstellungen gewählt sind)
+    private function ModuleMaintainVariable(string $ident, string $profile, bool $withAction)
+    {
+        $def = $this->ModuleVarProfile($profile);
+        if ($def == false) {
+            return null;
+        }
+        return $this->VarProfile2Presentation($def, $withAction);
     }
 
     private function MaskDebug($data)

@@ -54,8 +54,6 @@ class NetatmoSecurityDetector extends IPSModule
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
-        $this->InstallVarProfiles(false);
-
         $this->ConnectParent('{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}');
 
         $this->RegisterTimer('MuteRelease', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "doMuteRelease", "");');
@@ -124,6 +122,11 @@ class NetatmoSecurityDetector extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
 
         $propertyNames = ['new_event_script', 'notify_script'];
         $this->MaintainReferences($propertyNames);

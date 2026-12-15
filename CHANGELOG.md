@@ -1,5 +1,12 @@
 # Versions-Historie
 
+- 1.56.1 @ 15.12.2026 14:34
+  - Änderung: bei gewählten Darstellungen werden keine Variablenprofile mehr angelegt (auch nicht von IO/Konfigurator); vorhandene Profile bleiben erhalten
+  - Neu: bei Darstellungen im Experten-Bereich „Nicht mehr benutzte Variablenprofile löschen“ (mit Rückfrage) statt „Variablenprofile erneut einrichten“
+  - update submodule CommonStubs
+    - Schaltfläche „Variablenprofile erneut einrichten“ bzw. „nicht mehr benutzte löschen“ (`DeleteVarProfiles()`)
+    - fehlendes Profil beim Rückfall auf Variablenprofile nachlegen
+
 - 1.56 @ 15.12.2026 12:45
   - Neu (NetatmoSecurityCamera, NetatmoSecurityDetector, NetatmoSecurityPerson): Darstellungen statt Variablenprofilen (ab Symcon 9.0), wählbar per Instanz-Eigenschaft; Voreinstellung bei neuen Instanzen Darstellungen, bestehende Instanzen behalten die Variablenprofile; betrifft die Variablen mit eigenen Variablenprofilen und mit Standardprofilen
   - Fix: Schreibfehler in der Übersetzung „letztes Ereignis“ (Kamera, Melder)

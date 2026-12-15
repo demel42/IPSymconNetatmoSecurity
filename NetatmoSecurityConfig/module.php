@@ -33,8 +33,6 @@ class NetatmoSecurityConfig extends IPSModule
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
-        $this->InstallVarProfiles(false);
-
         $this->ConnectParent('{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}');
     }
 

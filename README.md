@@ -1,6 +1,6 @@
 # IPSymconNetatmoSecurity
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -38,7 +38,7 @@ Je nach Produktyp umfasst das Modul folgende Funktionen:
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.2
+ - IP-Symcon ab Version 8.0
  - ein Netatmo Security-Modul (also Kamera oder Rauchmelder)
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
  - IP-Symcon Connect<br>
@@ -375,6 +375,8 @@ Dem Kommando vom Type _timelapse_ kann die Option _date=\<refdate\>_ angehängt 
 | Timeout eines Abrufs           | integer | 15           | - Timeout eines HTTP-Aufrufs in Sekunden |
 | Anzahl der Versuche            | integer | 3            | - Anzahl der Versuche nach Kommunikationsfehler |
 | Verzögerung zwischen Versuchen | float   | 1            | - Verzögerung zwischen den Versuchen in Sekunden |
+|                                |         |              | |
+| API-Aufrufe sammeln            | boolean | true         | Daten zu den API-Aufrufen in einem Medienobjekt sammeln (Panel _Protokollierung und Debug_, dort auch die Schaltflächen zur API-Aufruf-Statistik) |
 
 _[1]_: Hinweise zu _Anzahl Ereignisse_: Ereignisse, die nachträglich vom Benutzer in der Netatmo-App gelöscht werden, werden in IPS als gelöscht markiert. Um gelöschte Ereignisse erkennen zu können, muss eine ausreichende Menge an Ereignisse abgerufen werden; wie viele, hängt davon ab, wieviele Ereignisse stattfinden. Die Standardanzahl vom *30* reicht im Regelfall aus und sollte nur vorsichtig erhöht werden.
 
@@ -390,6 +392,9 @@ Achtung: die maximale Wartezeit in Sekunden berechnet sich wie folgt: ((*Timeout
 | Webhook registrieren         | registriert den WebHook erneut bei Netatmo |
 | Webhook löschen              | löscht den WebHook bei Netatmo |
 | Registrierte Webhooks anzeigen | zeigt die bei Netatmo registrierten WebHooks und die zuletzt empfangenen Daten |
+| Modul-Informationen, Ressourcenverbrauch | Experten-Bereich: Angaben zum Modul bzw. zum Ressourcenverbrauch der Instanz (als Dialog) |
+
+Im Panel _Protokollierung und Debug_ lassen sich Geheimnisse (Token, Passwörter, Schlüssel), die im Debug normalerweise maskiert erscheinen, für eine einstellbare Zeit im Klartext anzeigen; der Experten-Bereich enthält Modul-Informationen und Ressourcenverbrauch.
 
 ### NetatmoSecurityConfig
 
@@ -525,6 +530,8 @@ NetatmoSecurity.SirenAction,
 NetatmoSecurity.SirenStatus,
 
 Darstellungen statt Variablenprofilen (ab Symcon 9.0): in den Instanzen _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ wählbar mit der Einstellung _Darstellungen statt Variablenprofilen verwenden_ (`use_presentation`). Die Variablen mit eigenen Variablenprofilen (`NetatmoSecurity.*`) erhalten dann eine Darstellung (_Wertanzeige_ mit den Texten und Hintergrundfarben wie im Profil, bei bedienbaren Variablen _Aufzählung_ bzw. _Schieberegler_), ebenso die Variablen mit Standardprofilen (`~UnixTimestamp` als _Datum/Uhrzeit_, `~Alert`/`~Alert.Reversed` als _Wertanzeige_). Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft). Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
+
+In _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ stehen die Einstellung _Meldung erzeugen, wenn das Gateway inaktiv ist_ (`log_no_parent`) sowie das befristete unmaskierte Anzeigen von Geheimnissen im Panel _Protokollierung und Debug_; alle Instanzen (auch der Konfigurator) haben Modul-Informationen und Ressourcenverbrauch im Experten-Bereich.
 
 ### Datenstrukturen
 

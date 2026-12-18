@@ -149,6 +149,18 @@ class NetatmoSecurityPerson extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
+    }
+
     public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
     {
         parent::MessageSink($TimeStamp, $SenderID, $Message, $Data);
@@ -201,6 +213,8 @@ class NetatmoSecurityPerson extends IPSModule
 
         $formElements[] = $this->GetPresentationFormItem();
 
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements(true));
+
         return $formElements;
     }
 
@@ -211,7 +225,7 @@ class NetatmoSecurityPerson extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -223,6 +237,7 @@ class NetatmoSecurityPerson extends IPSModule
             'expanded'  => false,
             'items'     => [
                 $this->GetInstallVarProfilesFormItem(),
+                $this->GetInformationFormItem(),
             ],
         ];
 
@@ -237,7 +252,6 @@ class NetatmoSecurityPerson extends IPSModule
             ]
         ];
 
-        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;

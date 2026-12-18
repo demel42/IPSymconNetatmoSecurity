@@ -4,9 +4,9 @@
 	"name": "NetatmoSecurity",
 	"url": "https://github.com/demel42/IPSymconNetatmoSecurity",
 	"compatibility": {
-		"version": "6.2"
+		"version": "8.0"
 	},
-	"version": "1.56.1",
-	"build": 452,
-	"date": 1797341682
+	"version": "1.57",
+	"build": 453,
+	"date": 1797589001
 }

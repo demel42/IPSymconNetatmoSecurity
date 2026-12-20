@@ -5,12 +5,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class NetatmoSecurityConfig extends IPSModule
+class NetatmoSecurityConfig extends IPSModuleStrict
 {
     use NetatmoSecurity\StubsCommonLib;
     use NetatmoSecurityLocalLib;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -22,7 +22,7 @@ class NetatmoSecurityConfig extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -32,11 +32,14 @@ class NetatmoSecurityConfig extends IPSModule
 
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
-
-        $this->ConnectParent('{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}');
     }
 
-    public function ApplyChanges()
+    public function GetCompatibleParents(): string
+    {
+        return '{"type": "connect", "moduleIDs": ["{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}"]}';
+    }
+
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -64,7 +67,7 @@ class NetatmoSecurityConfig extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
-    private function getConfiguratorValues()
+    private function getConfiguratorValues(): array
     {
         $entries = [];
 
@@ -86,7 +89,7 @@ class NetatmoSecurityConfig extends IPSModule
         }
 
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'GetLastData'];
-        $data = $this->SendDataToParent(json_encode($SendData));
+        $data = $this->CommonSendDataToParent($SendData);
         $jdata = @json_decode((string) $data, true);
         $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskDebug($jdata), 0);
 
@@ -312,7 +315,7 @@ class NetatmoSecurityConfig extends IPSModule
         return $formActions;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->CommonRequestAction($ident, $value)) {
             return;

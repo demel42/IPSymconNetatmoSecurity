@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class NetatmoSecurityDetector extends IPSModule
+class NetatmoSecurityDetector extends IPSModuleStrict
 {
     use NetatmoSecurity\StubsCommonLib;
     use NetatmoSecurityLocalLib;
@@ -14,7 +14,7 @@ class NetatmoSecurityDetector extends IPSModule
 
     public static $MUTE_RELEASE = 15 * 60; // 15 Minuten
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -26,7 +26,7 @@ class NetatmoSecurityDetector extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -54,14 +54,17 @@ class NetatmoSecurityDetector extends IPSModule
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
-        $this->ConnectParent('{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}');
-
         $this->RegisterTimer('MuteRelease', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "doMuteRelease", "");');
 
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    private function CheckModuleConfiguration()
+    public function GetCompatibleParents(): string
+    {
+        return '{"type": "connect", "moduleIDs": ["{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}"]}';
+    }
+
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -86,7 +89,7 @@ class NetatmoSecurityDetector extends IPSModule
         return $r;
     }
 
-    private function CheckModuleUpdate(array $oldInfo, array $newInfo)
+    private function CheckModuleUpdate(array $oldInfo, array $newInfo): array
     {
         $r = [];
 
@@ -119,7 +122,7 @@ class NetatmoSecurityDetector extends IPSModule
         return $r;
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -218,7 +221,7 @@ class NetatmoSecurityDetector extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
-    public function Migrate($JSONData)
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -230,7 +233,7 @@ class NetatmoSecurityDetector extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($tstamp, $senderID, $message, $data)
+    public function MessageSink(int $tstamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
@@ -406,14 +409,18 @@ class NetatmoSecurityDetector extends IPSModule
         return $formActions;
     }
 
-    public function ReceiveData($data)
+    public function ReceiveData(string $data): string
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
-            return;
+            return '';
         }
 
-        $jdata = json_decode($data, true);
+        $jdata = $this->DataFlowDecode($data);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'invalid data => skip', 0);
+            return '';
+        }
         $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $source = $jdata['Source'];
@@ -956,6 +963,8 @@ class NetatmoSecurityDetector extends IPSModule
         }
 
         $this->MaintainStatus(IS_ACTIVE);
+
+        return '';
     }
 
     public function DeleteEvent(string $event_id)
@@ -1005,7 +1014,7 @@ class NetatmoSecurityDetector extends IPSModule
         $pdata = json_encode($postdata);
 
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
-        $data = $this->SendDataToParent(json_encode($SendData));
+        $data = $this->CommonSendDataToParent($SendData);
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
@@ -1064,14 +1073,14 @@ class NetatmoSecurityDetector extends IPSModule
         return $r;
     }
 
-    private function doMuteRelease()
+    private function doMuteRelease(): void
     {
         $this->SetValue('Muted', false);
         $this->MaintainTimer('MuteRelease', 0);
     }
 
     // Timer gehen bei einem Neustart verloren: Stummschaltung anhand des letzten Setzens von 'Muted' wiederherstellen bzw. aufheben
-    private function RestoreMuteRelease()
+    private function RestoreMuteRelease(): void
     {
         @$varID = $this->GetIDForIdent('Muted');
         if ($varID == false) {
@@ -1088,7 +1097,7 @@ class NetatmoSecurityDetector extends IPSModule
         $this->MaintainTimer('MuteRelease', max($remaining, 1) * 1000);
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;

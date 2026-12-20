@@ -107,7 +107,7 @@ trait NetatmoSecurityLocalLib
     public static $DOORBELL_TYPE_MISSED = 3;
 
     // Definition der eigenen Variablenprofile (für CreateVarProfile() bzw. VarProfile2Presentation())
-    private function ModuleVarProfile(string $ident)
+    private function ModuleVarProfile(string $ident): false|array
     {
         switch ($ident) {
             case 'NetatmoSecurity.YesNo':
@@ -371,7 +371,7 @@ trait NetatmoSecurityLocalLib
     }
 
     // Namen der eigenen (statischen) Variablenprofile
-    private function ModuleVarProfileNames()
+    private function ModuleVarProfileNames(): array
     {
         return [
             'NetatmoSecurity.YesNo',
@@ -392,7 +392,7 @@ trait NetatmoSecurityLocalLib
         ];
     }
 
-    private function InstallVarProfiles(bool $reInstall = false)
+    private function InstallVarProfiles(bool $reInstall = false): void
     {
         if ($reInstall) {
             $this->SendDebug(__FUNCTION__, 'reInstall=' . $this->bool2str($reInstall), 0);

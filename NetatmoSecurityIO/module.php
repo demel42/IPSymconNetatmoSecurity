@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class NetatmoSecurityIO extends IPSModule
+class NetatmoSecurityIO extends IPSModuleStrict
 {
     use NetatmoSecurity\StubsCommonLib;
     use NetatmoSecurityLocalLib;
@@ -31,7 +31,7 @@ class NetatmoSecurityIO extends IPSModule
     private $SemaphoreID;
     private $TokenSemaphoreID;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -56,7 +56,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -71,12 +71,12 @@ class NetatmoSecurityIO extends IPSModule
 
         $this->RegisterPropertyString('hook', '/hook/NetatmoSecurity');
 
-        $this->RegisterPropertyInteger('UpdateDataInterval', '5');
+        $this->RegisterPropertyInteger('UpdateDataInterval', 5);
 
         $this->RegisterPropertyBoolean('register_webhook', false);
         $this->RegisterPropertyString('webhook_baseurl', '');
 
-        $this->RegisterPropertyInteger('sync_event_count', '30');
+        $this->RegisterPropertyInteger('sync_event_count', 30);
 
         $this->RegisterPropertyInteger('OAuth_Type', self::$CONNECTION_UNDEFINED);
 
@@ -100,16 +100,16 @@ class NetatmoSecurityIO extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELSHUTDOWN);
     }
 
-    public function Destroy()
+    public function Destroy(): void
     {
         if (IPS_InstanceExists($this->InstanceID) == false) {
-            $this->CleanupHook();
-            $this->CleanupOAuth();
+            $this->CommonCleanupHook();
+            $this->CommonCleanupOAuth();
         }
         parent::Destroy();
     }
 
-    private function CheckModuleConfiguration()
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -172,18 +172,18 @@ class NetatmoSecurityIO extends IPSModule
         return $r;
     }
 
-    public function MessageSink($tstamp, $senderID, $message, $data)
+    public function MessageSink(int $tstamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
             $oauth_type = $this->ReadPropertyInteger('OAuth_Type');
             if ($oauth_type == self::$CONNECTION_OAUTH) {
-                $this->RegisterOAuth($this->oauthIdentifer);
+                $this->CommonRegisterOAuth($this->oauthIdentifer);
             }
             $hook = $this->ReadPropertyString('hook');
             if ($hook != '') {
-                $this->RegisterHook($hook);
+                $this->CommonRegisterHook($hook);
             }
             $module_disable = $this->ReadPropertyBoolean('module_disable');
             if ($module_disable == false && $this->CheckStatus() != self::$STATUS_INVALID) {
@@ -200,7 +200,7 @@ class NetatmoSecurityIO extends IPSModule
         }
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -255,11 +255,11 @@ class NetatmoSecurityIO extends IPSModule
 
         if (IPS_GetKernelRunlevel() == KR_READY) {
             if ($oauth_type == self::$CONNECTION_OAUTH) {
-                $this->RegisterOAuth($this->oauthIdentifer);
+                $this->CommonRegisterOAuth($this->oauthIdentifer);
             }
             $hook = $this->ReadPropertyString('hook');
             if ($hook != '') {
-                $this->RegisterHook($hook);
+                $this->CommonRegisterHook($hook);
             }
             $register_webhook = $this->ReadPropertyBoolean('register_webhook');
             if ($register_webhook) {
@@ -530,7 +530,7 @@ class NetatmoSecurityIO extends IPSModule
         return $access_token;
     }
 
-    protected function ProcessOAuthData()
+    protected function ProcessOAuthData(): void
     {
         if (!isset($_GET['code'])) {
             $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskDebug($_GET), 0);
@@ -938,7 +938,7 @@ class NetatmoSecurityIO extends IPSModule
         return $r;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -953,7 +953,7 @@ class NetatmoSecurityIO extends IPSModule
         }
     }
 
-    private function SetUpdateInterval()
+    private function SetUpdateInterval(): void
     {
         $min = $this->ReadPropertyInteger('UpdateDataInterval');
         $msec = $min > 0 ? $min * 1000 * 60 : 0;
@@ -963,17 +963,26 @@ class NetatmoSecurityIO extends IPSModule
     protected function SendData($data, $source)
     {
         $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($data), 0);
-        $this->SendDataToChildren(json_encode(['DataID' => '{5F947426-53FB-4DD9-A725-F95590CBD97C}', 'Source' => $source, 'Buffer' => $data]));
+        $this->CommonSendDataToChildren(['DataID' => '{5F947426-53FB-4DD9-A725-F95590CBD97C}', 'Source' => $source, 'Buffer' => $data]);
     }
 
-    public function ForwardData($data)
+    public function ForwardData(string $data): string
+    {
+        return $this->DataFlowEncodeResult($this->ProcessForwardData($data));
+    }
+
+    private function ProcessForwardData(string $data): string
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
-            return;
+            return '';
         }
 
-        $jdata = json_decode($data, true);
+        $jdata = $this->DataFlowDecode($data);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'invalid data => skip', 0);
+            return '';
+        }
         $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $ret = '';
@@ -1022,7 +1031,7 @@ class NetatmoSecurityIO extends IPSModule
 
     // ist noch ein gültiger Access-Token vorhanden, ändert ein fehlgeschlagener Login den Status nicht
     // (z.B. ein zweiter, parallel eintreffender Callback durch eine Link-Vorschau des Browsers)
-    private function HasValidAccessToken()
+    private function HasValidAccessToken(): bool
     {
         $jtoken = @json_decode((string) $this->GetBuffer('ApiAccessToken'), true);
         $access_token = $jtoken['access_token'] ?? '';
@@ -1030,7 +1039,7 @@ class NetatmoSecurityIO extends IPSModule
         return $access_token != '' && $expiration > time();
     }
 
-    private function OAuthStep2($data)
+    private function OAuthStep2($data): bool
     {
         if (isset($data['code']) == false) {
             $this->SendDebug(__FUNCTION__, 'item "code" ist missing in data=' . $this->MaskDebug($data), 0);
@@ -1530,7 +1539,7 @@ class NetatmoSecurityIO extends IPSModule
     }
      */
 
-    protected function ProcessHookData()
+    protected function ProcessHookData(): void
     {
         $this->SendDebug(__FUNCTION__, '_SERVER=' . $this->MaskDebug($_SERVER), 0);
         $this->SendDebug(__FUNCTION__, '_GET=' . $this->MaskDebug($_GET), 0);
@@ -1660,7 +1669,7 @@ class NetatmoSecurityIO extends IPSModule
         readfile($path);
     }
 
-    private function ClearToken()
+    private function ClearToken(): void
     {
         $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('clear refresh_token=' . $refresh_token), 0);
@@ -1671,7 +1680,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->SetBuffer('ApiAccessToken', '');
     }
 
-    private function SetRefreshToken($refresh_token)
+    private function SetRefreshToken($refresh_token): void
     {
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('set refresh_token=' . $refresh_token), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
@@ -1687,7 +1696,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->ReloadForm();
     }
 
-    private function AddWebhook()
+    private function AddWebhook(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -1708,7 +1717,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->do_AddWebhook($access_token);
     }
 
-    private function do_AddWebhook($access_token)
+    private function do_AddWebhook($access_token): void
     {
         $register_webhook = $this->ReadPropertyBoolean('register_webhook');
         if ($register_webhook == false) {
@@ -1820,7 +1829,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
-    private function ListWebhooks()
+    private function ListWebhooks(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -1866,7 +1875,7 @@ class NetatmoSecurityIO extends IPSModule
         $this->PopupMessage($msg);
     }
 
-    public function DropWebhook()
+    public function DropWebhook(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
@@ -1951,7 +1960,7 @@ class NetatmoSecurityIO extends IPSModule
         IPS_SemaphoreLeave($this->SemaphoreID);
     }
 
-    private function SendCommand($url)
+    private function SendCommand($url): false|string
     {
         if ($this->GetStatus() == IS_INACTIVE) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);

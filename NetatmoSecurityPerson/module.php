@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class NetatmoSecurityPerson extends IPSModule
+class NetatmoSecurityPerson extends IPSModuleStrict
 {
     use NetatmoSecurity\StubsCommonLib;
     use NetatmoSecurityLocalLib;
@@ -14,7 +14,7 @@ class NetatmoSecurityPerson extends IPSModule
 
     private static $image_fetch_timeout = 15; // Sekunden
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -26,7 +26,7 @@ class NetatmoSecurityPerson extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -43,12 +43,15 @@ class NetatmoSecurityPerson extends IPSModule
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
-        $this->ConnectParent('{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}');
-
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    private function CheckModuleConfiguration()
+    public function GetCompatibleParents(): string
+    {
+        return '{"type": "connect", "moduleIDs": ["{DB1D3629-EF42-4E5E-92E3-696F3AAB0740}"]}';
+    }
+
+    private function CheckModuleConfiguration(): array
     {
         $r = [];
 
@@ -67,7 +70,7 @@ class NetatmoSecurityPerson extends IPSModule
         return $r;
     }
 
-    private function CheckModuleUpdate(array $oldInfo, array $newInfo)
+    private function CheckModuleUpdate(array $oldInfo, array $newInfo): array
     {
         $r = [];
 
@@ -99,7 +102,7 @@ class NetatmoSecurityPerson extends IPSModule
         return $r;
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -149,7 +152,7 @@ class NetatmoSecurityPerson extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
     }
 
-    public function Migrate($JSONData)
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -161,7 +164,7 @@ class NetatmoSecurityPerson extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
     {
         parent::MessageSink($TimeStamp, $SenderID, $Message, $Data);
 
@@ -257,14 +260,18 @@ class NetatmoSecurityPerson extends IPSModule
         return $formActions;
     }
 
-    public function ReceiveData($data)
+    public function ReceiveData(string $data): string
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
-            return;
+            return '';
         }
 
-        $jdata = json_decode($data, true);
+        $jdata = $this->DataFlowDecode($data);
+        if ($jdata == false) {
+            $this->SendDebug(__FUNCTION__, 'invalid data => skip', 0);
+            return '';
+        }
         $this->SendDebug(__FUNCTION__, 'data=' . $this->MaskDebug($jdata), 0);
 
         $source = $jdata['Source'];
@@ -344,14 +351,16 @@ class NetatmoSecurityPerson extends IPSModule
         }
 
         $this->MaintainStatus(IS_ACTIVE);
+
+        return '';
     }
 
-    private function LocalRequestAction($ident, $value)
+    private function LocalRequestAction($ident, $value): bool
     {
         return false;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -409,7 +418,7 @@ class NetatmoSecurityPerson extends IPSModule
 
         $pdata = json_encode($postdata);
         $SendData = ['DataID' => '{2EEA0F59-D05C-4C50-B228-4B9AE8FC23D5}', 'Function' => 'CmdUrlPostWithAuth', 'Url' => $url, 'PostData' => $pdata];
-        $data = $this->SendDataToParent(json_encode($SendData));
+        $data = $this->CommonSendDataToParent($SendData);
 
         $this->SendDebug(__FUNCTION__, 'url=' . $url . ', got data=' . $this->MaskDebug($data), 0);
 
@@ -443,7 +452,7 @@ class NetatmoSecurityPerson extends IPSModule
         return $url;
     }
 
-    public function GetPersonPortraitID()
+    public function GetPersonPortraitID(): int|false
     {
         @$mediaID = $this->GetIDForIdent('Portrait');
         $this->SendDebug(__FUNCTION__, 'mediaID=' . $mediaID, 0);

@@ -993,7 +993,6 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                     ],
                     'caption'  => 'internal informations',
                 ],
-                $this->GetInformationFormItem(),
             ],
         ];
 

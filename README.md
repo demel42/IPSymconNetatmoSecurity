@@ -394,7 +394,7 @@ Achtung: die maximale Wartezeit in Sekunden berechnet sich wie folgt: ((*Timeout
 | Webhook registrieren         | registriert den WebHook erneut bei Netatmo |
 | Webhook löschen              | löscht den WebHook bei Netatmo |
 | Registrierte Webhooks anzeigen | zeigt die bei Netatmo registrierten WebHooks und die zuletzt empfangenen Daten |
-| Modul-Informationen, Ressourcenverbrauch | Experten-Bereich: Angaben zum Modul bzw. zum Ressourcenverbrauch der Instanz (als Dialog) |
+| Modul-Informationen, Ressourcenverbrauch | Panel _Protokollierung und Debug_: Angaben zum Modul bzw. zum Ressourcenverbrauch der Instanz (als Dialog) |
 
 Im Panel _Protokollierung und Debug_ lassen sich Geheimnisse (Token, Passwörter, Schlüssel), die im Debug normalerweise maskiert erscheinen, für eine einstellbare Zeit im Klartext anzeigen; der Experten-Bereich enthält Modul-Informationen und Ressourcenverbrauch.
 
@@ -533,7 +533,7 @@ NetatmoSecurity.SirenStatus,
 
 Darstellungen statt Variablenprofilen (ab Symcon 9.0): in den Instanzen _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ wählbar mit der Einstellung _Darstellungen statt Variablenprofilen verwenden_ (`use_presentation`). Die Variablen mit eigenen Variablenprofilen (`NetatmoSecurity.*`) erhalten dann eine Darstellung (_Wertanzeige_ mit den Texten und Hintergrundfarben wie im Profil, bei bedienbaren Variablen _Aufzählung_ bzw. _Schieberegler_), ebenso die Variablen mit Standardprofilen (`~UnixTimestamp` als _Datum/Uhrzeit_, `~Alert`/`~Alert.Reversed` als _Wertanzeige_). Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft). Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
 
-In _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ stehen die Einstellung _Meldung erzeugen, wenn das Gateway inaktiv ist_ (`log_no_parent`) sowie das befristete unmaskierte Anzeigen von Geheimnissen im Panel _Protokollierung und Debug_; alle Instanzen (auch der Konfigurator) haben Modul-Informationen und Ressourcenverbrauch im Experten-Bereich.
+In _NetatmoSecurityCamera_, _NetatmoSecurityDetector_ und _NetatmoSecurityPerson_ stehen die Einstellung _Meldung erzeugen, wenn das Gateway inaktiv ist_ (`log_no_parent`) sowie das befristete unmaskierte Anzeigen von Geheimnissen sowie Modul-Informationen und Ressourcenverbrauch im Panel _Protokollierung und Debug_; der Konfigurator hat Modul-Informationen und Ressourcenverbrauch im Experten-Bereich.
 
 ### Datenstrukturen
 

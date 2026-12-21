@@ -41,7 +41,7 @@ Je nach Produktyp umfasst das Modul folgende Funktionen:
  - Symcon ab Version 8.2
  - ein Netatmo Security-Modul (also Kamera oder Rauchmelder)
  - den "normalen" Benutzer-Account, der bei der Anmeldung der Geräte bei Netatmo erzeugt wird (https://my.netatmo.com)
- - IP-Symcon Connect<br>
+ - Symcon Connect<br>
    **oder**<br>
  - einen Account sowie eine "App" bei Netatmo Connect, um die Werte abrufen zu können (https://dev.netatmo.com)<br>
    Achtung: diese App ist nur für den Zugriff auf Netatmo-Security-Produkte gedacht; das Modul benutzt die Scopes _read_presence access_presence read_camera write_camera access_camera read_smokedetector_.<br>
@@ -64,7 +64,7 @@ Alternativ kann das Modul über [Module Control](https://www.symcon.de/service/d
 In IP-Symcon nun unterhalb von _I/O Instanzen_ die Funktion _Instanz hinzufügen_ auswählen, als Hersteller _Netatmo_ und als Gerät _NetatmoSecurity I/O_ auswählen.
 Num muss man im I/O-Modul den Verbindungstyp auswählen
 
-#### über IP-Symcon Connect
+#### über Symcon Connect
 _bei Netatmo anmelden_ auswählen und auf der Netatmo Login-Seite Benutzernamen und Passwort eingeben.
 Anmerkung: auch wenn hier alle möglichen Netamo-Produkte aufgelistet sind, bezieht sich das Login nur auf die Produkte dieses Moduls.
 
@@ -360,9 +360,9 @@ Dem Kommando vom Type _timelapse_ kann die Option _date=\<refdate\>_ angehängt 
 
 | Eigenschaft                    | Typ     | Standardwert | Beschreibung |
 | :----------------------------- | :------ | :----------- | :----------- |
-| Verbindungstyp                 | integer | 0            | _Netatmo über IP-Symcon Connect_ oder _Netatmo Entwickler-Schlüssel_ |
+| Verbindungstyp                 | integer | 0            | _Netatmo über Symcon Connect_ oder _Netatmo Entwickler-Schlüssel_ |
 |                                |         |              | |
-| Netatmo-Zugangsdaten           | string  |              | Benutzername und Passwort von https://my.netatmo.com sowie Client-ID und -Secret von https://dev.netatmo.com |
+| Netatmo-Zugangsdaten           | string  |              | Benutzername und Passwort von https://my.netatmo.com sowie Client-ID und -Secret von https://dev.netatmo.com; Passwort und Client-Secret werden verdeckt angezeigt und lassen sich mit _einblenden_ lesen |
 |                                |         |              | |
 | Aktualisiere Daten ...         | integer | 5            | Aktualisierungsintervall, Angabe in Minuten |
 |                                |         |              | |
@@ -389,7 +389,7 @@ Achtung: die maximale Wartezeit in Sekunden berechnet sich wie folgt: ((*Timeout
 
 | Bezeichnung                  | Beschreibung |
 | :--------------------------- | :----------- |
-| bei Netatmo anmelden         | durch Anmeldung bei Netatmo via IP-Symcon Connect |
+| bei Netatmo anmelden         | durch Anmeldung bei Netatmo via Symcon Connect |
 | Aktualisiere Daten           | führt eine sofortige Aktualisierung durch |
 | Webhook registrieren         | registriert den WebHook erneut bei Netatmo |
 | Webhook löschen              | löscht den WebHook bei Netatmo |

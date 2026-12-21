@@ -1,5 +1,14 @@
 # Versions-Historie
 
+- 2.1 @ 21.12.2026 10:28
+  - Änderung: Konfigurationsformular
+    - Client-Secret (und ggf. Passwort) verdeckt, mit Schaltfläche _einblenden_/_ausblenden_ lesbar
+    - Felder für Zugangsdaten einheitlich breit
+    - ohne Symcon Connect wird statt des Refresh-Tokens nur noch angezeigt, ob einer vorhanden ist
+  - Änderung: „IP-Symcon Connect“ heißt jetzt „Symcon Connect“
+  - update submodule CommonStubs
+    - Formular: verdecktes Feld mit _einblenden_/_ausblenden_
+
 - 2.0 @ 20.12.2026 13:33
   - Änderung: Umstellung auf die Basisklasse `IPSModuleStrict`
     - die Statusvariablen sind schreibgeschützt, `SetValue()` aus eigenen Skripten ist nicht mehr möglich

@@ -53,6 +53,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
         $this->RegisterPresentationProperty();
 
         $this->RegisterPropertyString('hook', '');
+        $this->RegisterPropertyString('hook_key', '');
 
         $this->RegisterPropertyString('ipsIP', '');
         $this->RegisterPropertyInteger('ipsPort', 3777);
@@ -638,6 +639,15 @@ class NetatmoSecurityCamera extends IPSModuleStrict
             return $formElements;
         }
 
+        $hook_unprotected = $this->ReadPropertyString('hook') != '' && $this->ReadPropertyString('hook_key') == '';
+        if ($hook_unprotected) {
+            $formElements[] = [
+                'type'    => 'Label',
+                'bold'    => true,
+                'caption' => 'Attention: the webhook is not protected by an access key; live video, images and persons are accessible to anyone (e.g. via the Connect address)!'
+            ];
+        }
+
         $formElements[] = [
             'type'    => 'CheckBox',
             'name'    => 'module_disable',
@@ -736,6 +746,16 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                     'validate' => $this->RegexpPattern('hook', true),
                     'caption'  => 'Webhook',
                 ],
+                $this->GetSecretFormItem('hook_key', 'Access key', ['width' => '350px']),
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Generate new access key',
+                    'onClick' => 'IPS_RequestAction($id, "GenerateHookKey", "");',
+                ],
+                [
+                    'type'    => 'Label',
+                    'caption' => 'Calls from outside the local network (e.g. via the Connect address) need the parameter "key=<access key>"; URLs created by the module contain it automatically',
+                ],
                 [
                     'type'     => 'SelectScript',
                     'name'     => 'webhook_script',
@@ -782,7 +802,8 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                     'caption'  => 'Call with changed VPN-URL'
                 ],
             ],
-            'caption' => 'Webhook'
+            'caption'  => 'Webhook',
+            'expanded' => $hook_unprotected,
         ];
 
         $formElements[] = [
@@ -2002,6 +2023,11 @@ class NetatmoSecurityCamera extends IPSModuleStrict
             case 'doDoorbellRelease':
                 $this->doDoorbellRelease();
                 break;
+            case 'GenerateHookKey':
+                $key = bin2hex(random_bytes(16));
+                $this->UpdateFormField('hook_key', 'value', $key);
+                $this->UpdateFormField('hook_key_plain', 'value', $key);
+                break;
             default:
                 $r = false;
                 break;
@@ -2960,8 +2986,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'notification_id' => $notification_id,
                         'content'         => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/snapshot', $params);
+                    $url = $this->BuildHookUrl('snapshot', $params);
                 }
             }
         }
@@ -2983,8 +3008,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'notification_id' => $notification_id,
                         'content'         => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/vignette', $params);
+                    $url = $this->BuildHookUrl('vignette', $params);
                 }
             }
         }
@@ -3097,8 +3121,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'event_id'   => $event_id,
                         'content'    => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/snapshot', $params);
+                    $url = $this->BuildHookUrl('snapshot', $params);
                 }
             }
         }
@@ -3120,8 +3143,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'event_id'   => $event_id,
                         'content'    => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/vignette', $params);
+                    $url = $this->BuildHookUrl('vignette', $params);
                 }
             }
         }
@@ -3143,8 +3165,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'subevent_id' => $subevent_id,
                         'content'     => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/snapshot', $params);
+                    $url = $this->BuildHookUrl('snapshot', $params);
                 }
             }
         }
@@ -3167,8 +3188,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         'subevent_id' => $subevent_id,
                         'content'     => true,
                     ];
-                    $hook = $this->ReadPropertyString('hook');
-                    $url = $this->build_url($this->GetServerUrl() . $hook . '/vignette', $params);
+                    $url = $this->BuildHookUrl('vignette', $params);
                 }
             }
         }
@@ -3186,8 +3206,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                 'person_id'  => $person_id,
                 'content'    => true,
             ];
-            $hook = $this->ReadPropertyString('hook');
-            $url = $this->build_url($this->GetServerUrl() . $hook . '/person', $params);
+            $url = $this->BuildHookUrl('person', $params);
         }
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('person_id=' . $person_id . ', url=' . $url), 0);
         return $url;
@@ -3202,11 +3221,63 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                 'face_id'    => $face_id,
                 'content'    => true,
             ];
-            $hook = $this->ReadPropertyString('hook');
-            $url = $this->build_url($this->GetServerUrl() . $hook . '/face', $params);
+            $url = $this->BuildHookUrl('face', $params);
         }
         $this->SendDebug(__FUNCTION__, $this->MaskDebug('face_id=' . $face_id . ', url=' . $url), 0);
         return $url;
+    }
+
+    // URL zum WebHook dieser Instanz, mit Zugangsschlüssel (sofern gesetzt)
+    private function BuildHookUrl(string $command, array $params): string
+    {
+        $key = $this->ReadPropertyString('hook_key');
+        if ($key != '') {
+            $params['key'] = $key;
+        }
+        return $this->build_url($this->GetServerUrl() . $this->ReadPropertyString('hook') . '/' . $command, $params);
+    }
+
+    // Aufruf aus dem lokalen Netz? Nur die Absenderadresse der Verbindung zählt (X-Forwarded-For kann jeder setzen);
+    // Aufrufe über Symcon Connect kommen als 127.0.0.1 an und gelten nicht als lokal
+    private function HookCallIsLocal(): bool
+    {
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+        // IPv4-Adresse in IPv6-Schreibweise (Dual-Stack)
+        if (strtolower(substr($ip, 0, 7)) == '::ffff:' && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $ip = substr($ip, 7);
+        }
+        if ($ip == '::1' || substr($ip, 0, 4) == '127.') {
+            return false;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+            return true;
+        }
+        $localCIDRs = $this->ReadPropertyString('localCIDRs');
+        if ($localCIDRs != '') {
+            foreach (explode(';', $localCIDRs) as $cidr) {
+                if ($this->ipInCIDR($ip, $cidr)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Zugriff auf den WebHook: ohne Zugangsschlüssel offen (Bestandsinstallationen, Warnung im Formular),
+    // sonst nur aus dem lokalen Netz oder mit passendem Parameter "key"
+    private function HookAccessAllowed(): bool
+    {
+        $key = $this->ReadPropertyString('hook_key');
+        if ($key == '') {
+            return true;
+        }
+        if (hash_equals($key, (string) ($_GET['key'] ?? ''))) {
+            return true;
+        }
+        return $this->HookCallIsLocal();
     }
 
     private function ipInCIDR($ip, $cidr)
@@ -3316,6 +3387,29 @@ class NetatmoSecurityCamera extends IPSModuleStrict
             $command = substr($command, 1);
         }
         $this->SendDebug(__FUNCTION__, 'command="' . $command . '"', 0);
+
+        // Symbole (imgs/...) sind frei abrufbar, alles andere nur mit Berechtigung
+        if (substr($command, 0, 5) == 'imgs/') {
+            $imgs = realpath($root . '/imgs');
+            $path = realpath($root . '/' . $command);
+            if ($imgs === false || $path === false || substr($path, 0, strlen($imgs) + 1) != $imgs . '/' || is_file($path) == false) {
+                http_response_code(404);
+                die('File not found!');
+            }
+            header('Content-Type: ' . $this->GetMimeType(pathinfo($path, PATHINFO_EXTENSION)));
+            readfile($path);
+            return;
+        }
+        if ($this->HookAccessAllowed() == false) {
+            $this->SendDebug(__FUNCTION__, 'access denied (missing/invalid key, remote=' . ($_SERVER['REMOTE_ADDR'] ?? '') . ')', 0);
+            http_response_code(403);
+            die('Forbidden');
+        }
+        $resolution = (string) ($_GET['resolution'] ?? 'high');
+        if (in_array($resolution, ['poor', 'low', 'medium', 'high']) == false) {
+            http_response_code(400);
+            die('Invalid resolution');
+        }
 
         $externalIP = $this->ReadPropertyString('externalIP');
         $localCIDRs = $this->ReadPropertyString('localCIDRs');
@@ -3546,6 +3640,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                 $html = IPS_RunScriptWaitEx($webhook_script, $opts);
                 break;
             case 'person':
+            case 'face':
                 if (isset($_GET['person_id'])) {
                     $person_id = $_GET['person_id'];
                     $this->SendDebug(__FUNCTION__, 'option: person_id=' . $person_id, 0);
@@ -3631,6 +3726,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                 break;
             case 'script':
             case 'person':
+            case 'face':
                 break;
             default:
                 if ($command == '') {
@@ -3639,21 +3735,10 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                     http_response_code(404);
                     die($err);
                 }
-                $path = realpath($root . '/' . $basename);
-                if ($path === false) {
-                    $err = 'missing or invalid path';
-                    $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ', path=' . $path . ', root=' . $root . ', basename=' . $basename . ' => ' . $err, 0);
-                    http_response_code(404);
-                    die($err);
-                }
-                if (substr($path, 0, strlen($root)) != $root) {
-                    $err = 'security issue: cannot leave root folder';
-                    $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ', path=' . $path . ', root=' . $root . ' => ' . $err, 0);
-                    http_response_code(403);
-                    die($err);
-                }
-                header('Content-Type: ' . $this->GetMimeType(pathinfo($path, PATHINFO_EXTENSION)));
-                readfile($path);
+                $err = 'unknown command';
+                $this->SendDebug(__FUNCTION__, 'fatal: command=' . $command . ' => ' . $err, 0);
+                http_response_code(404);
+                die($err);
                 break;
         }
     }

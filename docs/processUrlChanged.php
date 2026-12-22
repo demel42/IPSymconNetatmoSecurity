@@ -9,7 +9,7 @@ $instID = $_IPS['InstanceID'];
 // die neue URL, falls benötigt - nicht protokollieren, sie ermöglicht den Zugriff auf die Kamera
 // $vpn_url = NetatmoSecurity_GetVpnUrl($instID);
 
-IPS_LogMessage($scriptName, 'vpn-url of instance ' . $instID . ' changed');
+// IPS_LogMessage($scriptName, 'vpn-url of instance ' . $instID . ' changed');
 
 // hier den Code um eventuell notwendige Änderungen nachzuführen, z.B.
 

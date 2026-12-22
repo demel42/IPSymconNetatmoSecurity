@@ -300,6 +300,10 @@ gibt die Url zu dem Bild der Person zurück.
 
 Das Modul stellt ein WebHook zur Verfügung, mit dem auf die Videos und Bilder zurückgegriffen werden kann (siehe Konfigurationsdialog).
 
+**Zugangsschlüssel**: Ist in der Instanz ein _Zugangsschlüssel_ eingetragen (Schaltfläche _Neuen Zugangsschlüssel erzeugen_), beantwortet der WebHook Aufrufe von außerhalb des lokalen Netzes (z. B. über die Connect-Adresse) nur, wenn der Parameter _key=\<Zugangsschlüssel\>_ angegeben ist; sonst mit _403_. Aufrufe aus dem lokalen Netz (private Adressbereiche sowie die _lokalen CIDR's_) benötigen ihn nicht, ebenso die Symbole unter _imgs/_. Die vom Modul erzeugten URLs (z. B. _GetSnapshotUrl4Event()_, _GetPersonUrl()_) enthalten den Schlüssel automatisch; in eigenen URLs (z. B. im _iframe_ der Visualisierung oder in Scripten wie [docs/buildTimeline.php](docs/buildTimeline.php)) muss er ergänzt werden.
+Ohne Zugangsschlüssel ist der WebHook für jeden erreichbar, der die Adresse kennt; das Konfigurationsformular weist dann oben darauf hin. Bestehende Installationen arbeiten so zunächst unverändert weiter, bis der Schlüssel gesetzt und in den eigenen URLs ergänzt ist.
+Hinweis: Als lokal gilt allein die Absenderadresse der Verbindung. Aufrufe über die Connect-Adresse (_https://…ipmagic.de/hook/…_) kommen als lokale Verbindung von Symcon Connect an und benötigen den Schlüssel daher immer – auch aus dem eigenen WLAN, z. B. wenn ein _iframe_ in der Visualisierung die Connect-Adresse enthält. Steht ein Reverse-Proxy im lokalen Netz vor Symcon, erscheinen auch Aufrufe von außen mit dessen (lokaler) Adresse; dann sollte der Proxy den Zugriff selbst absichern.
+
 | Kommando                                     | Bedeutung |
 | :------------------------------------------- | :-------- |
 | video?live                                   | liefert die (interne oder externe) URL zu dem Live-Video |
@@ -315,8 +319,11 @@ Das Modul stellt ein WebHook zur Verfügung, mit dem auf die Videos und Bilder z
 | vignette?notification_id=\<notification-id\> | liefert die (interne oder externe) URL zu der Vignette einer Notification |
 |                                              | |
 | timelapse                                    | liefert die (interne oder externe) URL zu der Zeitrafferdarstellung |
+|                                              | |
+| person?person_id=\<person-id\>&content       | liefert das Bild einer Person |
+| face?face_id=\<face-id\>&content             | liefert das Bild eines Gesichts |
 
-Das _Kommando_ wird an den angegenegen WebHook angehängt.
+Das _Kommando_ wird an den angegenegen WebHook angehängt; bei gesetztem Zugangsschlüssel (s. o.) und Aufruf von außerhalb des lokalen Netzes zusätzlich _key=\<Zugangsschlüssel\>_.
 
 Bei allen Kommandos vom Typ _video_ kann die Option _resolution=\<resolution\>_ hinzugefügt werden; mögliche Werte sind  _poor_, _low_, _medium_, _high_, Standardwert ist _high_.
 
@@ -362,7 +369,7 @@ Dem Kommando vom Type _timelapse_ kann die Option _date=\<refdate\>_ angehängt 
 | :----------------------------- | :------ | :----------- | :----------- |
 | Verbindungstyp                 | integer | 0            | _Netatmo über Symcon Connect_ oder _Netatmo Entwickler-Schlüssel_ |
 |                                |         |              | |
-| Netatmo-Zugangsdaten           | string  |              | Benutzername und Passwort von https://my.netatmo.com sowie Client-ID und -Secret von https://dev.netatmo.com; Passwort und Client-Secret werden verdeckt angezeigt und lassen sich mit _einblenden_ lesen |
+| Netatmo-Zugangsdaten           | string  |              | Client-ID und -Secret von https://dev.netatmo.com; das Client-Secret wird verdeckt angezeigt und lässt sich mit _einblenden_ lesen |
 |                                |         |              | |
 | Aktualisiere Daten ...         | integer | 5            | Aktualisierungsintervall, Angabe in Minuten |
 |                                |         |              | |
@@ -430,6 +437,7 @@ werden vom Konfigurator beim Anlegen der Instanz gesetzt.
 | Darstellungen verwenden    | boolean | (s. Text)    | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0), siehe _Variablenprofile_ |
 |                            |         |              | |
 | Webhook                    | string  |              | Webhook, um Daten dieser Kamera abzufragen |
+|  ... Zugangsschlüssel      | string  |              | Schlüssel für Aufrufe von außerhalb des lokalen Netzes (Parameter _key_), verdeckt, mit _einblenden_ lesbar; _Neuen Zugangsschlüssel erzeugen_ setzt einen zufälligen Wert (Übernehmen nicht vergessen) |
 |  ... IPS IP-Adresse        | string  |              | DynDNS-Name oder IP des IPS-Servers |
 |  ... IPS Portnummer        | integer | 3777         | Portnummer des IPS-Servers |
 |  ... externe IP-Adresse    | string  |              | DynDNS-Name oder IP der externen Adresse des Internet-Anschlusses |

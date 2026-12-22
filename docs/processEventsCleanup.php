@@ -21,7 +21,7 @@ if ($instID == 24143 /* Garten */) {
             $event_id = $notififaction['id'];
             if ($event_type == 'vehicle') {
                 $r = NetatmoSecurity_DeleteEvent($instID, $event_id);
-                IPS_LogMessage($scriptName, 'delete event => ' . $event_id . ($r ? 'ok' : 'fail'));
+                // IPS_LogMessage($scriptName, 'delete event => ' . $event_id . ($r ? 'ok' : 'fail'));
             }
         }
     }

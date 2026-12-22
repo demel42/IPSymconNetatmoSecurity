@@ -8,7 +8,8 @@ declare(strict_types=1);
 //
 // Hinweise:
 // - Variable:           Create variable of datatype "String" with profile "~HTML-Box"
-//   ... with Content:   <iframe width="100%" height="360" src="<IPS-URL>/hook/<HookName>/video?live&result=custom"></iframe>
+//   ... with Content:   <iframe width="100%" height="360" src="<IPS-URL>/hook/<HookName>/video?live&result=custom&key=<access key>"></iframe>
+//                       - "key" is the access key of the instance (needed for calls from outside the local network, e.g. via Connect)
 //                       - <IPS-URL> may be "https://<ipmagic-Adresse>" (preferred) or "http://<IPS-IP>:3777"
 //                       - <HookName> ist the name of the Hook (from Configuration of the Instance)
 //                       - Instead of "video/live", the command can also be "snapshot/live" etc (see README.md)
@@ -38,10 +39,19 @@ $url = (string) $_IPS['url'];
 $posterURL = isset($_IPS['alternate_url']) ? $_IPS['alternate_url'] : '';
 
 // URL-GET-Parameter parsen
-$height = isset($GET['height']) ? $GET['height'] : '340';
-$width = isset($GET['width']) ? $GET['width'] : '';
+// nur Zahlen übernehmen (die Werte landen im HTML/JavaScript), leer = automatisch
+$number = function ($value, string $default): string
+{
+    if (is_null($value)) {
+        return $default;
+    }
+    $value = (string) $value;
+    return ($value == '' || preg_match('/^[0-9]{1,5}$/', $value) === 1) ? $value : $default;
+};
+$height = $number($GET['height'] ?? null, '340');
+$width = $number($GET['width'] ?? null, '');
 $autoplay = isset($GET['autoplay']) ? true : false;
-$refreshRate = isset($GET['refreshRate']) ? $GET['refreshRate'] : '300';
+$refreshRate = $number($GET['refreshRate'] ?? null, '300');
 
 // IPS_LogMessage($scriptName, 'inst=' . $instName . ', height=' . $height . ', width=' . $width . ', autoplay=' . $autoplay . ', refreshRate=' . $refreshRate);
 
@@ -78,8 +88,8 @@ if (preg_match('/\.m3u8$/', $url)) {
         $html .= '}  ';
     }
     $html .= 'var player = videojs("' . $video_id . '");  ';
-    if ($posterURL != '' && $refreshRate > 0) {
-        $html .= 'player.setInterval(refreshPoster, ' . ($refreshRate * 1000) . ');  ';
+    if ($posterURL != '' && (int) $refreshRate > 0) {
+        $html .= 'player.setInterval(refreshPoster, ' . ((int) $refreshRate * 1000) . ');  ';
     }
     $html .= '</script>';
 } elseif (preg_match('/\.jpg$/', $url)) {
@@ -92,7 +102,7 @@ if (preg_match('/\.m3u8$/', $url)) {
     }
     $html .= '>';
 } elseif (preg_match('/\.mp4$/', $url)) {
-    if (preg_match('/firefox/i', $SERVER['HTTP_USER_AGENT']) || (float) IPS_GetKernelVersion() >= 5.2) {
+    if (preg_match('/firefox/i', (string) ($SERVER['HTTP_USER_AGENT'] ?? '')) || (float) IPS_GetKernelVersion() >= 5.2) {
         $html = '<video ';
         if ($height != '') {
             $html .= 'height="' . $height . '" ';

@@ -144,6 +144,12 @@
 			"Type": "Typ",
 			"Value": "Wert",
 
+			"__function__": "WebHook",
+			"Attention: the webhook is not protected by an access key; live video, images and persons are accessible to anyone (e.g. via the Connect address)!": "Achtung: der WebHook ist nicht durch einen Zugangsschlüssel geschützt; Live-Video, Bilder und Personen sind für jeden abrufbar (z. B. über die Connect-Adresse)!",
+			"Access key": "Zugangsschlüssel",
+			"Generate new access key": "Neuen Zugangsschlüssel erzeugen",
+			"Calls from outside the local network (e.g. via the Connect address) need the parameter \"key=<access key>\"; URLs created by the module contain it automatically": "Aufrufe von außerhalb des lokalen Netzes (z. B. über die Connect-Adresse) benötigen den Parameter \"key=<Zugangsschlüssel>\"; vom Modul erzeugte URLs enthalten ihn automatisch",
+
 			"__end__": ""
 		}
 	}

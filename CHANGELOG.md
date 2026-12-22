@@ -1,5 +1,18 @@
 # Versions-Historie
 
+- 2.2 @ 22.12.2026 10:39
+  - Neu: Kamera – Zugangsschlüssel für den WebHook; ist er gesetzt, sind Aufrufe von außerhalb des lokalen Netzes (z. B. über Connect) nur mit Parameter _key_ möglich; vom Modul erzeugte URLs enthalten ihn automatisch
+    - ohne Zugangsschlüssel arbeitet der WebHook wie bisher, das Konfigurationsformular weist oben darauf hin
+    - Hinweis: nach dem Setzen des Schlüssels müssen eigene URLs (iframe in der Visualisierung, Scripte wie _docs/buildTimeline.php_) um _&key=…_ ergänzt werden
+  - Fix: Kamera – WebHook liefert nur noch die Symbole (_imgs/_) als Dateien aus; ungültige Auflösung wird abgewiesen
+  - Fix: Kamera – WebHook-Kommando _face_ (Bild eines Gesichts) wurde nicht ausgewertet
+  - Fix: IO – WebHook liefert keine Dateien des Modulordners mehr aus
+  - Fix: IO – ein Aufruf der OAuth-Rückmeldung ohne oder mit ungültigem Code verwirft eine bestehende Anmeldung nicht mehr
+  - Fix: Muster-Script _docs/processStreamURL.php_ übernimmt für _height_, _width_ und _refreshRate_ nur noch Zahlen
+  - Änderung: Muster-Script _docs/buildTimeline.php_ ergänzt den Zugangsschlüssel
+  - Änderung: Muster-Scripte in _docs/_ schreiben nicht mehr ins Log (Ausgaben nur noch auskommentiert zur Fehlersuche)
+  - interne Änderungen: Altcode der früheren Anmeldung per Benutzername/Passwort entfernt
+
 - 2.1 @ 21.12.2026 10:55
   - Änderung: Konfigurationsformular
     - Client-Secret (und ggf. Passwort) verdeckt, mit Schaltfläche _einblenden_/_ausblenden_ lesbar

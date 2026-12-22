@@ -94,7 +94,7 @@ foreach ($events as $event) {
     // Keine Fahrzeuge im Garten melden
     if ($event_type == 'vehicle' && $instID == xx) {
         $r = NetatmoSecurity_DeleteEvent($instID, $event_id);
-        IPS_LogMessage($scriptName, $scriptInfo . ': delete event ' . $event_id . ' => ' . ($r ? 'ok' : 'fail'));
+        // IPS_LogMessage($scriptName, $scriptInfo . ': delete event ' . $event_id . ' => ' . ($r ? 'ok' : 'fail'));
     }
 }
  */
@@ -175,6 +175,9 @@ for ($n = 0, $i = $n_timeline - 1; $n < $max_lines && $i >= 0; $i--) {
     $hook = IPS_GetProperty($instID, 'hook');
     $img_path = $hook . '/imgs/';
     $hook_url = $base_url ? ($base_url . $hook) : '';
+    // Zugangsschlüssel des WebHook (für Aufrufe von außerhalb des lokalen Netzes, z. B. über Connect)
+    $hook_key = (string) @IPS_GetProperty($instID, 'hook_key');
+    $key_param = $hook_key != '' ? '&key=' . rawurlencode($hook_key) : '';
 
     $instName = IPS_GetName($instID);
 
@@ -204,7 +207,7 @@ for ($n = 0, $i = $n_timeline - 1; $n < $max_lines && $i >= 0; $i--) {
                 $vignette_url = NetatmoSecurity_GetSnapshotUrl4Notification($instID, $event_id, false);
             }
             if ($vignette_url != false) {
-                $snapshot_url = $hook_url . '/snapshot?notification_id=' . $event_id . '&result=custom';
+                $snapshot_url = $hook_url . '/snapshot?notification_id=' . $event_id . '&result=custom' . $key_param;
                 $snapshot_url .= '&refresh=0';
                 $snapshot_url .= '&width=' . $video_player_width;
                 $snapshot_url .= '&height=' . $video_player_height;
@@ -259,7 +262,7 @@ for ($n = 0, $i = $n_timeline - 1; $n < $max_lines && $i >= 0; $i--) {
                 case 'recording':
                 case 'available':
                     $hasMsg = false;
-                    $video_url = $hook_url . '/video?event_id=' . $event_id . '&result=custom';
+                    $video_url = $hook_url . '/video?event_id=' . $event_id . '&result=custom' . $key_param;
                     $video_url .= '&refresh=0';
                     $video_url .= '&width=' . $video_player_width;
                     $video_url .= '&height=' . $video_player_height;
@@ -315,7 +318,7 @@ for ($n = 0, $i = $n_timeline - 1; $n < $max_lines && $i >= 0; $i--) {
                     break;
             }
         } elseif (isset($item['snapshot']) && $hook_url) {
-            $snapshot_url = $hook_url . '/snapshot?event_id=' . $event_id . '&result=custom';
+            $snapshot_url = $hook_url . '/snapshot?event_id=' . $event_id . '&result=custom' . $key_param;
             $snapshot_url .= '&refresh=0';
             $snapshot_url .= '&width=' . $video_player_width;
             $snapshot_url .= '&height=' . $video_player_height;

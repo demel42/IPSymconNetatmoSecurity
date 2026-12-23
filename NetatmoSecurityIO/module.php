@@ -14,6 +14,9 @@ class NetatmoSecurityIO extends IPSModuleStrict
 
     private static $api_server = 'api.netatmo.com';
 
+    // höchstens so viele Bytes nimmt der Netatmo-Webhook (/event) an; echte Ereignisse sind wenige KB groß
+    private static $hook_maxlen = 65536;
+
     private static $scopes = [
         'read_presence', 'write_presence', 'access_presence', // Outdoor-Kamera
         'read_camera', 'write_camera', 'access_camera', // Indoor-Kamera
@@ -1526,7 +1529,12 @@ class NetatmoSecurityIO extends IPSModuleStrict
         }
         $this->SendDebug(__FUNCTION__, 'func=' . $func, 0);
         if ($func == 'event') {
-            $data = file_get_contents('php://input');
+            $data = (string) file_get_contents('php://input', false, null, 0, self::$hook_maxlen + 1);
+            if (strlen($data) > self::$hook_maxlen) {
+                $this->SendDebug(__FUNCTION__, 'data exceeds ' . self::$hook_maxlen . ' bytes', 0);
+                http_response_code(413);
+                die('Payload too large');
+            }
             $this->SendDebug(__FUNCTION__, $this->MaskDebug('data="' . $data . '"'), 0);
 
             $x_netatmo_secret = $_SERVER['HTTP_X_NETATMO_SECRET'] ?? null;

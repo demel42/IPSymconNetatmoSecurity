@@ -1,5 +1,8 @@
 # Versions-Historie
 
+- 2.2.1 @ 23.12.2026 14:46
+  - Fix: Größe der Daten im Netatmo-Webhook begrenzt
+
 - 2.2 @ 22.12.2026 10:39
   - Neu: Kamera – Zugangsschlüssel für den WebHook; ist er gesetzt, sind Aufrufe von außerhalb des lokalen Netzes (z. B. über Connect) nur mit Parameter _key_ möglich; vom Modul erzeugte URLs enthalten ihn automatisch
     - ohne Zugangsschlüssel arbeitet der WebHook wie bisher, das Konfigurationsformular weist oben darauf hin

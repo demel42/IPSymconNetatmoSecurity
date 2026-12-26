@@ -302,6 +302,7 @@ Das Modul stellt ein WebHook zur Verfügung, mit dem auf die Videos und Bilder z
 
 **Zugangsschlüssel**: Ist in der Instanz ein _Zugangsschlüssel_ eingetragen (Schaltfläche _Neuen Zugangsschlüssel erzeugen_), beantwortet der WebHook Aufrufe von außerhalb des lokalen Netzes (z. B. über die Connect-Adresse) nur, wenn der Parameter _key=\<Zugangsschlüssel\>_ angegeben ist; sonst mit _403_. Aufrufe aus dem lokalen Netz (private Adressbereiche sowie die _lokalen CIDR's_) benötigen ihn nicht, ebenso die Symbole unter _imgs/_. Die vom Modul erzeugten URLs (z. B. _GetSnapshotUrl4Event()_, _GetPersonUrl()_) enthalten den Schlüssel automatisch; in eigenen URLs (z. B. im _iframe_ der Visualisierung oder in Scripten wie [docs/buildTimeline.php](docs/buildTimeline.php)) muss er ergänzt werden.
 Ohne Zugangsschlüssel ist der WebHook für jeden erreichbar, der die Adresse kennt; das Konfigurationsformular weist dann oben darauf hin. Bestehende Installationen arbeiten so zunächst unverändert weiter, bis der Schlüssel gesetzt und in den eigenen URLs ergänzt ist.
+Ist der WebHook der Kamera bzw. des IO nicht registriert oder einer anderen Instanz zugeordnet, weist ein Hinweis oben im Formular darauf hin.
 Hinweis: Als lokal gilt allein die Absenderadresse der Verbindung. Aufrufe über die Connect-Adresse (_https://…ipmagic.de/hook/…_) kommen als lokale Verbindung von Symcon Connect an und benötigen den Schlüssel daher immer – auch aus dem eigenen WLAN, z. B. wenn ein _iframe_ in der Visualisierung die Connect-Adresse enthält. Steht ein Reverse-Proxy im lokalen Netz vor Symcon, erscheinen auch Aufrufe von außen mit dessen (lokaler) Adresse; dann sollte der Proxy den Zugriff selbst absichern.
 
 | Kommando                                     | Bedeutung |
@@ -415,6 +416,8 @@ Im Panel _Protokollierung und Debug_ lassen sich Geheimnisse (Token, Passwörter
 | Produkte                  | list    |              | Liste der verfügbaren Produkte |
 
 _[1]_: nur bis IPS-Version 7 vorhanden, danach ist eine Einstellmöglichkeit Bestandteil des Standard-Konfigurators
+
+Im Panel _Protokollierung und Debug_ stehen die Schaltflächen _Modul-Informationen_ und _Ressourcenverbrauch_.
 
 ### NetatmoSecurityCamera
 

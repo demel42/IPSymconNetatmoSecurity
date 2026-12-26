@@ -1,44 +1,44 @@
 {
 	"translations": {
 		"de": {
-			"__variableprofile__": "NetatmoSecurity.YesNo",
+			"__variableprofile: NetatmoSecurity.YesNo__": "",
 			"no": "nein",
 			"yes": "ja",
 
-			"__variableprofile__": "NetatmoSecurity.CameraStatus",
+			"__variableprofile: NetatmoSecurity.CameraStatus__": "",
 			"unknown": "unbekannt",
 			"off": "aus",
 			"on": "an",
 			"disconnected": "getrennt",
 
-			"__variableprofile__": "NetatmoSecurity.CameraAction",
+			"__variableprofile: NetatmoSecurity.CameraAction__": "",
 			"off": "aus",
 			"on": "an",
 
-			"__variableprofile__": "NetatmoSecurity.LightModeStatus",
+			"__variableprofile: NetatmoSecurity.LightModeStatus__": "",
 			"unknown": "unbekannt",
 			"off": "aus",
 			"on": "an",
 			"auto": "automatisch",
 
-			"__variableprofile__": "NetatmoSecurity.LightModeAction",
+			"__variableprofile: NetatmoSecurity.LightModeAction__": "",
 			"off": "aus",
 			"on": "an",
 			"auto": "automatisch",
 
-			"__variableprofile__": "NetatmoSecurity.LightIntensity",
+			"__variableprofile: NetatmoSecurity.LightIntensity__": "",
 
-			"__variableprofile__": "NetatmoSecurity.SDCardStatus",
+			"__variableprofile: NetatmoSecurity.SDCardStatus__": "",
 			"unknown": "unbekannt",
 			"unusable": "unbrauchbar",
 			"ready": "bereit",
 
-			"__variableprofile__": "NetatmoSecurity.PowerStatus",
+			"__variableprofile: NetatmoSecurity.PowerStatus__": "",
 			"unknown": "unbekannt",
 			"good": "gut",
 			"bad": "schwach",
 
-			"__variableprofile__": "NetatmoSecurity.MotionType",
+			"__variableprofile: NetatmoSecurity.MotionType__": "",
 			"none": "keine",
 			"movement": "Bewegung",
 			"person": "Person",
@@ -46,22 +46,22 @@
 			"animal": "Tier",
 			"vehicle": "Fahrzeug",
 
-			"__variableprofile__": "NetatmoSecurity.WifiStrength",
+			"__variableprofile: NetatmoSecurity.WifiStrength__": "",
 			"bad": "schwach",
 			"average": "mittel",
 			"good": "gut",
 			"high": "hoch",
 
-			"__variableprofile__": "NetatmoSecurity.Presence",
+			"__variableprofile: NetatmoSecurity.Presence__": "",
 			"absent": "abwesend",
 			"present": "anwesend",
 
-			"__variableprofile__": "NetatmoSecurity.PresenceAction",
+			"__variableprofile: NetatmoSecurity.PresenceAction__": "",
 			"home": "kommt",
 			"away": "geht",
 			"all away": "alle gehen",
 
-			"__variableprofile__": "NetatmoSecurity.Doorbell",
+			"__variableprofile: NetatmoSecurity.Doorbell__": "",
 			"none": "keine",
 			"incoming": "eingehend",
 			"accepted": "angenommen",
@@ -74,8 +74,8 @@
 			"Instance is inactive (server error)": "Instanz ist inaktiv (Serverfehler)",
 			"Instance is inactive (http error)": "Instanz ist inaktiv (HTTP-Fehler)",
 			"Instance is inactive (invalid data)": "Instanz ist inaktiv (ungültige Daten)",
-			"Instance is inactive (no module)": "Instanz ist inaktiv (kein Modul)",
-			"Instance is inactive (module missing)": "Instanz ist inaktiv (Modul ist unbekannt)",
+			"Instance is inactive (no product)": "Instanz ist inaktiv (kein Produkt)",
+			"Instance is inactive (product missing)": "Instanz ist inaktiv (Produkt ist unbekannt)",
 			"Instance is inactive (webhook not given)": "Instanz ist inaktiv (Webhook ist nicht angegeben)",
 			"Instance is inactive (not logged in)": "Instanz ist inaktiv (nicht angemeldet)",
 

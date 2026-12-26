@@ -3,9 +3,10 @@
 		"de": {
 			"Netatmo Security I/O": "Netatmo Security I/O",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Client-ID must be specified": "Client-ID muss angegeben sein",
 			"Client-Secret must be specified": "Client-Secret  muss angegeben sein",
+			"Connection type must be set": "Verbindungstyp muss ausgewählt werden",
 			"Connection type 'via Symcon Connect' is currently not operational": "Verbindungstyp 'über Symcon Connect' ist derzeit nicht funktionsfähig",
 			"Webhook is already in use": "Webhook wird bereits verwendet",
 			"Neither the base URL is specified nor an active connect service is available": "Es ist weder die Base-URL angegeben noch ein aktiver Connect-Dienst vorhanden",
@@ -32,8 +33,12 @@
 			"Netatmo Access-Details": "Netatmo Zugangsdaten",
 
 			"Netatmo-Connect from https://dev.netatmo.com": "Netatmo-Connect-Daten von https://dev.netatmo.com",
-			"Client-ID": "Client-ID",
-			"Client-Secret": "Client-Secret",
+			"Client ID": "Client ID",
+			"Client Secret": "Client Secret",
+			"Clear cache": "Cache löschen",
+			"Clear cache (config)": "Cache löschen (Konfiguration)",
+			"Clear cache (states)": "Cache löschen (Zustände)",
+			"Clear cache (events)": "Cache löschen (Ereignisse)",
 
 			"Due to the API changes, password-based login with the developer key is no longer possible. Instead, the login must be triggered manually. Alternatively, the refresh token can be entered manually; see expert panel.":
 				"Aufgrund der API-Änderungen ist eine passwortbasierte Anmeldung mit dem Entwicklerschlüssel nicht mehr möglich. Anstelle dessen muss die Anmeldung manuell ausgelöst werden. Alternativ kann das Aktualisierungstoken manuell eingegeben werden; siehe Expertenpanel.",

@@ -4,12 +4,12 @@
 			"Netatmo smoke detector": "Netatmo Rauchmelder",
 			"Netatmo carbon monoxide detector": "Netatmo Kohlenmonoxid-Melder",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Product-Type must be specified": "Produkt-Typ muss angegeben sein",
 			"Product-ID must be specified": "Produkt-ID muss angegeben sein",
 			"Home-ID must be specified": "Heim-ID muss angegeben sein",
 
-			"__function__": "CheckUpdate",
+			"__function: CheckUpdate__": "",
 			"Set ident of media objects": "Ident der Media-Objekte setzen",
 
 			"__elements__": "",
@@ -38,7 +38,6 @@
 
 			"__variables__": "",
 			"Alarm": "Alarm",
-			"Warmining": "Warnung",
 			"Events": "Ereignisse",
 			"Last communication": "letzte Kommunikation",
 			"Last seen": "zuletzt gesehen",
@@ -46,13 +45,12 @@
 			"Last notification": "letzte Benachrichtigung",
 			"Notifications": "Benachrichtigungen",
 			"State": "Status",
-			"Smoke detector is muted": "Rauchmeldet ist stummgeschaltet",
 			"Sound test": "Alarmton-Test",
 			"Wifi status": "Wifi-Status",
 			"CO is critical": "CO ist kritisch",
 			"CO is increased": "CO ist erhöht",
 
-			"__function__": "ReceiveData",
+			"__function: ReceiveData__": "",
 			"Smoke detector is muted": "Rauchmelder ist stummgeschaltet",
 			"Smoke detector is armed": "Rauchmelder ist scharf geschaltet",
 			"Smoke detected": "Rauch erkannt",

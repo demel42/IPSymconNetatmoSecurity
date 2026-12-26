@@ -375,9 +375,6 @@ class NetatmoSecurityIO extends IPSModuleStrict
         } while ($retry && $attempt++ <= $curl_exec_attempts);
 
         $curl_info = curl_getinfo($ch);
-        if (IPS_GetKernelVersion() < 8.5) {
-            curl_close($ch);
-        }
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's, attempts=' . $attempt, 0);
@@ -559,6 +556,18 @@ class NetatmoSecurityIO extends IPSModuleStrict
 
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             return $formElements;
+        }
+
+        $hook = $this->ReadPropertyString('hook');
+        if (in_array($this->GetStatus(), [IS_ACTIVE, self::$IS_NOLOGIN]) && $hook != '') {
+            $hint = $this->HookOwnerHint($hook);
+            if ($hint != '') {
+                $formElements[] = [
+                    'type'    => 'Label',
+                    'bold'    => true,
+                    'caption' => $hint,
+                ];
+            }
         }
 
         $oauth_type = $this->ReadPropertyInteger('OAuth_Type');
@@ -2051,10 +2060,6 @@ class NetatmoSecurityIO extends IPSModuleStrict
                 $retry = false;
             }
         } while ($retry && $attempt++ <= $curl_exec_attempts);
-
-        if (IPS_GetKernelVersion() < 8.5) {
-            curl_close($ch);
-        }
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's, attempts=' . $attempt, 0);

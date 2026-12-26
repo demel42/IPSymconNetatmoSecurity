@@ -6,7 +6,7 @@
 			"Netatmo Outdoor camera (Presence)": "Netatmo Aussenkamera (Presence)",
 			"Netatmo video doorbell": "Netatmo Videotürklingel",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Product-Type must be specified": "Produkt-Typ muss angegeben sein",
 			"Product-ID must be specified": "Produkt-ID muss angegeben sein",
 			"Home-ID must be specified": "Heim-ID muss angegeben sein",
@@ -16,7 +16,7 @@
 			"local CIDR's are invalid": "lokale CIDR's sind ungültig",
 			"Webhook is already in use": "Webhook wird bereits verwendet",
 
-			"__function__": "CheckUpdate",
+			"__function: CheckUpdate__": "",
 			"Property 'ftp_path' will be adjusted": "Eigenschaft 'ftp_path' wird angepasst",
 			"Property 'timelapse_path' will be adjusted": "Eigenschaft 'timelapse_path' wird angepasst",
 			"Set ident of media objects": "Ident der Media-Objekte setzen",
@@ -102,7 +102,7 @@
 			"Siren state": "Sirene",
 			"State": "Status",
 
-			"__function__": "ReceiveData",
+			"__function: ReceiveData__": "",
 			"Alarm triggered": "Alarm ausgelöst",
 			"Animal captured": "Tier erfasst",
 			"Animal": "Tier",
@@ -144,7 +144,7 @@
 			"Type": "Typ",
 			"Value": "Wert",
 
-			"__function__": "WebHook",
+			"__function: WebHook__": "",
 			"Attention: the webhook is not protected by an access key; live video, images and persons are accessible to anyone (e.g. via the Connect address)!": "Achtung: der WebHook ist nicht durch einen Zugangsschlüssel geschützt; Live-Video, Bilder und Personen sind für jeden abrufbar (z. B. über die Connect-Adresse)!",
 			"Access key": "Zugangsschlüssel",
 			"Generate new access key": "Neuen Zugangsschlüssel erzeugen",

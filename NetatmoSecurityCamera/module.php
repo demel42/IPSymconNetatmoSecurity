@@ -639,6 +639,18 @@ class NetatmoSecurityCamera extends IPSModuleStrict
             return $formElements;
         }
 
+        $hook = $this->ReadPropertyString('hook');
+        if ($this->GetStatus() == IS_ACTIVE && $hook != '') {
+            $hint = $this->HookOwnerHint($hook);
+            if ($hint != '') {
+                $formElements[] = [
+                    'type'    => 'Label',
+                    'bold'    => true,
+                    'caption' => $hint,
+                ];
+            }
+        }
+
         $hook_unprotected = $this->ReadPropertyString('hook') != '' && $this->ReadPropertyString('hook_key') == '';
         if ($hook_unprotected) {
             $formElements[] = [
@@ -922,7 +934,7 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                 'name'    => 'persons',
                 'caption' => 'Persons',
 
-                'rowCount' => count($entries),
+                'rowCount' => $this->FormRowCount($entries),
 
                 'add'    => false,
                 'delete' => false,
@@ -3808,9 +3820,6 @@ class NetatmoSecurityCamera extends IPSModuleStrict
         $cerrno = curl_errno($ch);
         $cerror = $cerrno ? curl_error($ch) : '';
         $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if (IPS_GetKernelVersion() < 8.5) {
-            curl_close($ch);
-        }
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);
@@ -4510,17 +4519,19 @@ class NetatmoSecurityCamera extends IPSModuleStrict
                         $this->SendDebug(__FUNCTION__, $this->MaskDebug('unable to fetch url ' . $url), 0);
                         $is_ok = false;
                     } else {
-                        if (IPS_GetKernelVersion() >= 8.5) {
-                            $http_response_header = http_get_last_response_headers();
+                        if (PHP_VERSION_ID >= 80400) {
+                            $headers = (array) http_get_last_response_headers();
+                        } else {
+                            $headers = $http_response_header ?? [];
                         }
-                        if (isset($http_response_header[0]) && preg_match('/HTTP\/[0-9\.]+\s+([0-9]*)/', $http_response_header[0], $r)) {
+                        if (isset($headers[0]) && preg_match('/HTTP\/[0-9\.]+\s+([0-9]*)/', $headers[0], $r)) {
                             $httpcode = $r[1];
                         } else {
                             $this->SendDebug(__FUNCTION__, 'missing http_response_header', 0);
                         }
-                        // bei Redirects enthält $http_response_header mehrere Antworten, der letzte Content-Type zählt
+                        // bei Redirects enthalten die Header mehrere Antworten, der letzte Content-Type zählt
                         $content_type = '';
-                        foreach ((array) ($http_response_header ?? []) as $h) {
+                        foreach ($headers as $h) {
                             if (preg_match('/^Content-Type:\s*([^;\s]+)/i', $h, $r)) {
                                 $content_type = strtolower($r[1]);
                             }
